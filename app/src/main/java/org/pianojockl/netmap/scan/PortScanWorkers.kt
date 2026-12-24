@@ -27,15 +27,10 @@ internal suspend fun <T> scanPortsConcurrently(
 
     val lastProgressNanos = AtomicLong(0L)
     fun report(done: Int) {
-        if (done == total) {
-            lastProgressNanos.set(System.nanoTime())
-            onProgress(done, total)
-            return
-        }
         val now = System.nanoTime()
         val last = lastProgressNanos.get()
-        if (now - last >= PROGRESS_INTERVAL_NANOS &&
-            lastProgressNanos.compareAndSet(last, now)
+        if (done == total || (now - last >= PROGRESS_INTERVAL_NANOS &&
+                lastProgressNanos.compareAndSet(last, now))
         ) {
             onProgress(done, total)
         }
@@ -57,6 +52,7 @@ internal suspend fun <T> scanPortsConcurrently(
         }
     }
     jobs.forEach { it.join() }
+    onProgress(total, total)
     results.toList()
 }
 

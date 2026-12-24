@@ -233,10 +233,21 @@ private fun NetworkCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             } else if (snapshot.vpnActive) {
+                val lanBlocked = snapshot.vpnCapturesLan
                 Text(
-                    text = stringResource(R.string.network_vpn_bypass_hint),
+                    text = stringResource(
+                        if (lanBlocked) {
+                            R.string.network_vpn_lan_blocked_hint
+                        } else {
+                            R.string.network_vpn_lan_bypass_hint
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (lanBlocked) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             if (snapshot.cidr != null) {

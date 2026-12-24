@@ -17,6 +17,7 @@ class NetworkInfoProvider(private val context: Context) {
         val capabilities: NetworkCapabilities?,
         val linkProperties: LinkProperties?,
         val vpnActive: Boolean,
+        val vpnCapturesLan: Boolean,
     )
 
     fun observe(): Flow<NetworkSnapshot> = callbackFlow {
@@ -109,11 +110,12 @@ class NetworkInfoProvider(private val context: Context) {
             cidr = cidr,
             networkHandle = handle,
             vpnActive = selected.vpnActive,
+            vpnCapturesLan = selected.vpnCapturesLan,
         )
     }
 
     private fun selectNetwork(cm: ConnectivityManager?): SelectedNetwork {
-        if (cm == null) return SelectedNetwork(null, null, null, false)
+        if (cm == null) return SelectedNetwork(null, null, null, false, false)
         val active = cm.activeNetwork
         val candidates = runCatching { cm.allNetworks.toList() }.getOrDefault(emptyList())
         val vpnActive = candidates.any { network ->
@@ -148,12 +150,42 @@ class NetworkInfoProvider(private val context: Context) {
             .maxByOrNull { it.second }
             ?.first
         val chosen = best ?: active
-        if (chosen == null) return SelectedNetwork(null, null, null, vpnActive)
+        if (chosen == null) return SelectedNetwork(null, null, null, vpnActive, false)
+        val chosenCapabilities = runCatching { cm.getNetworkCapabilities(chosen) }.getOrNull()
+        val chosenLinkProperties = runCatching { cm.getLinkProperties(chosen) }.getOrNull()
+        val localAddress = chosenLinkProperties?.linkAddresses
+            ?.firstOrNull { it.address is Inet4Address }
+            ?.address
+        val gatewayAddress = chosenLinkProperties?.routes
+            ?.firstOrNull { it.isDefaultRoute }
+            ?.gateway
+        val vpnCapturesLan = candidates.any { network ->
+            val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
+                ?: return@any false
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@any false
+            val routes = runCatching { cm.getLinkProperties(network)?.routes }
+                .getOrNull()
+                .orEmpty()
+            val local = localAddress
+            val gateway = gatewayAddress
+            val matchesLocal = if (local != null) {
+                routes.any { route -> runCatching { route.matches(local) }.getOrDefault(false) }
+            } else {
+                false
+            }
+            val matchesGateway = if (gateway != null) {
+                routes.any { route -> runCatching { route.matches(gateway) }.getOrDefault(false) }
+            } else {
+                false
+            }
+            matchesLocal || matchesGateway
+        }
         return SelectedNetwork(
             network = chosen,
-            capabilities = runCatching { cm.getNetworkCapabilities(chosen) }.getOrNull(),
-            linkProperties = runCatching { cm.getLinkProperties(chosen) }.getOrNull(),
+            capabilities = chosenCapabilities,
+            linkProperties = chosenLinkProperties,
             vpnActive = vpnActive,
+            vpnCapturesLan = vpnCapturesLan,
         )
     }
 }

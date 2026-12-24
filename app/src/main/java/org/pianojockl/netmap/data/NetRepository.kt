@@ -31,6 +31,7 @@ import org.pianojockl.netmap.scan.PingRunner
 import org.pianojockl.netmap.scan.PortScanner
 import org.pianojockl.netmap.scan.PortVerifier
 import org.pianojockl.netmap.scan.SocketBinder
+import org.pianojockl.netmap.scan.SystemPing
 import org.pianojockl.netmap.scan.TracerouteRunner
 import org.pianojockl.netmap.scan.UdpScanner
 import org.pianojockl.netmap.scan.VerifyingHostProbe
@@ -75,14 +76,18 @@ class NetRepository(
             is TargetParseResult.Failure -> throw IllegalArgumentException("Invalid target: ${result.error}")
         }
         val snapshot = networkInfoProvider.snapshot()
+        val lanCaptured = isLanCapturedByVpn(snapshot)
         val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
-        val lanBinding = binder.canBindTcp()
-        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
+        val effectiveBinder = if (lanCaptured && binder.canBindTcp()) {
+            binder
+        } else {
+            SocketBinder.DEFAULT
+        }
         val baseProbe = DefaultHostProbe(
             socketBinder = effectiveBinder,
-            useIcmp = !snapshot.vpnActive,
+            useIcmp = !lanCaptured,
         )
-        val probe = if (snapshot.vpnActive) {
+        val probe = if (lanCaptured) {
             val arpSnapshot = withContext(Dispatchers.IO) { ArpTable.read() }
             VerifyingHostProbe(
                 delegate = baseProbe,
@@ -161,12 +166,16 @@ class NetRepository(
         onResult: (OpenPort) -> Unit,
     ): List<OpenPort> {
         val snapshot = networkInfoProvider.snapshot()
+        val lanCaptured = isLanCapturedByVpn(snapshot)
         val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
         val results = when (protocol) {
             PortProtocol.TCP -> {
-                val lanTcp = binder.canBindTcp()
-                val effectiveBinder = if (lanTcp) binder else SocketBinder.DEFAULT
-                val verifier = if (snapshot.vpnActive && !lanTcp) {
+                val effectiveBinder = if (lanCaptured && binder.canBindTcp()) {
+                    binder
+                } else {
+                    SocketBinder.DEFAULT
+                }
+                val verifier = if (lanCaptured) {
                     { address: InetAddress, port: Int ->
                         PortVerifier.verify(address, port, effectiveBinder)
                     }
@@ -179,8 +188,11 @@ class NetRepository(
                 ).scan(ip, ports, onProgress, onResult)
             }
             PortProtocol.UDP -> {
-                val lanUdp = binder.canBindUdp()
-                val effectiveBinder = if (lanUdp) binder else SocketBinder.DEFAULT
+                val effectiveBinder = if (lanCaptured && binder.canBindUdp()) {
+                    binder
+                } else {
+                    SocketBinder.DEFAULT
+                }
                 UdpScanner(probe = DefaultUdpProbe(socketBinder = effectiveBinder))
                     .scan(ip, ports, onProgress, onResult)
             }
@@ -203,8 +215,13 @@ class NetRepository(
         onProgress: (PingSummary) -> Unit,
     ): PingSummary {
         val snapshot = networkInfoProvider.snapshot()
+        val lanCaptured = isLanCapturedByVpn(snapshot)
         val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
-        val effectiveBinder = if (binder.canBindTcp()) binder else SocketBinder.DEFAULT
+        val effectiveBinder = if (lanCaptured && binder.canBindTcp()) {
+            binder
+        } else {
+            SocketBinder.DEFAULT
+        }
         return PingRunner(
             socketBinder = effectiveBinder,
             useSystemPing = true,
@@ -213,13 +230,21 @@ class NetRepository(
 
     suspend fun wakeOnLan(mac: String): Result<Unit> {
         val snapshot = networkInfoProvider.snapshot()
+        val lanCaptured = isLanCapturedByVpn(snapshot)
         val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
-        val lanUdp = binder.canBindUdp()
-        if (!lanUdp && snapshot.vpnActive) {
+        val lanBinding = binder.canBindUdp()
+        if (lanCaptured && !lanBinding) {
             return Result.failure(LocalNetworkBlockedException())
         }
-        val effectiveBinder = if (lanUdp) binder else SocketBinder.DEFAULT
+        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
         return WolSender(socketBinder = effectiveBinder).send(mac)
+    }
+
+    private suspend fun isLanCapturedByVpn(snapshot: NetworkSnapshot): Boolean {
+        if (!snapshot.vpnActive) return false
+        if (!snapshot.vpnCapturesLan) return false
+        val gateway = snapshot.gateway ?: return true
+        return !withContext(Dispatchers.IO) { SystemPing.succeeds(gateway, timeoutSeconds = 1) }
     }
 
     suspend fun traceroute(

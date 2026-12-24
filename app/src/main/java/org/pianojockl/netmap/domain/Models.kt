@@ -20,6 +20,7 @@ data class NetworkSnapshot(
     val cidr: String? = null,
     val networkHandle: Long? = null,
     val vpnActive: Boolean = false,
+    val vpnCapturesLan: Boolean = false,
 )
 
 data class DiscoveredDevice(

@@ -13,44 +13,11 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
 fun interface HostVerifier {
-    suspend fun verify(ip: String, observation: ProbeObservation): Boolean
+    suspend fun verify(ip: String, observation: ProbeObservation): ProbeObservation?
 }
 
-/**
- * Wraps a probe whose traffic may still pass through a local VPN/TUN proxy and
- * requires independent evidence that the host actually exists on the LAN.
- */
-class VerifyingHostProbe(
-    private val delegate: HostProbe,
-    private val verifier: HostVerifier,
-) : HostProbe {
-    override suspend fun probe(ip: String): ProbeObservation? {
-        val observation = delegate.probe(ip) ?: return null
-        return if (verifier.verify(ip, observation)) observation else null
-    }
-}
-
-class DefaultHostVerifier(
-    private val arpReader: () -> Map<String, String> = { ArpTable.read() },
-    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
-    private val pingTimeoutSeconds: Int = 1,
-) : HostVerifier {
-    override suspend fun verify(ip: String, observation: ProbeObservation): Boolean =
-        withContext(Dispatchers.IO) {
-            val arp = runCatching { arpReader() }.getOrDefault(emptyMap())
-            if (arp.containsKey(ip)) return@withContext true
-            if (systemPingSucceeds(ip, pingTimeoutSeconds)) return@withContext true
-            val address = runCatching { InetAddress.getByName(ip) }.getOrNull()
-                ?: return@withContext false
-            for (port in observation.openPorts) {
-                if (PortVerifier.verify(address, port, socketBinder)) {
-                    return@withContext true
-                }
-            }
-            false
-        }
-
-    private fun systemPingSucceeds(ip: String, timeoutSeconds: Int): Boolean {
+object SystemPing {
+    fun succeeds(ip: String, timeoutSeconds: Int = 1): Boolean {
         val args = listOf("-c", "1", "-W", timeoutSeconds.toString(), ip)
         val commands = listOf(
             listOf("ping") + args,
@@ -73,6 +40,47 @@ class DefaultHostVerifier(
         }
         return false
     }
+}
+
+/**
+ * Wraps a probe whose traffic may still pass through a local VPN/TUN proxy and
+ * requires independent evidence that the host actually exists on the LAN.
+ */
+class VerifyingHostProbe(
+    private val delegate: HostProbe,
+    private val verifier: HostVerifier,
+) : HostProbe {
+    override suspend fun probe(ip: String): ProbeObservation? {
+        val observation = delegate.probe(ip) ?: return null
+        return verifier.verify(ip, observation)
+    }
+}
+
+class DefaultHostVerifier(
+    private val arpReader: () -> Map<String, String> = { ArpTable.read() },
+    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
+    private val pingTimeoutSeconds: Int = 1,
+) : HostVerifier {
+    override suspend fun verify(ip: String, observation: ProbeObservation): ProbeObservation? =
+        withContext(Dispatchers.IO) {
+            val address = runCatching { InetAddress.getByName(ip) }.getOrNull()
+            val verifiedPorts = if (address != null) {
+                observation.openPorts.filter { port ->
+                    PortVerifier.verify(address, port, socketBinder)
+                }
+            } else {
+                emptyList()
+            }
+            val arp = runCatching { arpReader() }.getOrDefault(emptyMap())
+            val verifiedHost = arp.containsKey(ip) ||
+                SystemPing.succeeds(ip, pingTimeoutSeconds) ||
+                verifiedPorts.isNotEmpty()
+            if (!verifiedHost) return@withContext null
+            ProbeObservation(
+                latencyMs = if (verifiedPorts.isNotEmpty()) observation.latencyMs else null,
+                openPorts = verifiedPorts,
+            )
+        }
 }
 
 object PortVerifier {

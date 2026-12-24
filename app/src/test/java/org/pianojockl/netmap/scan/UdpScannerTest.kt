@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.pianojockl.netmap.domain.PortProtocol
 import org.pianojockl.netmap.domain.PortState
+import java.util.Collections
 
 class UdpScannerTest {
 
@@ -40,7 +41,7 @@ class UdpScannerTest {
 
     @Test
     fun reportsFinalProgressAndSortsResults() = runBlocking {
-        val progress = mutableListOf<Pair<Int, Int>>()
+        val progress = Collections.synchronizedList(mutableListOf<Pair<Int, Int>>())
         val results = UdpScanner(
             concurrency = 2,
             timeoutMs = 1,

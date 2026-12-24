@@ -196,6 +196,7 @@
     <string name="permission_grant">Grant permission</string>
     <string name="permission_open_settings">Open app settings</string>
     <string name="network_vpn_hint">Only a VPN interface is active. For scanning your LAN, connect to Wi-Fi/Ethernet or disconnect the VPN.</string>
-    <string name="network_vpn_bypass_hint">VPN active – local scans bind directly to Wi-Fi/Ethernet to bypass the VPN tunnel.</string>
-    <string name="vpn_scan_blocked">A VPN (e.g. RethinkDNS/AdGuard) is active and blocks direct LAN access; no devices could be verified. Allow NetMap to bypass the VPN / use local connections or disable the VPN briefly, then try again.</string>
+    <string name="vpn_scan_blocked">VPN active and local IPs are routed through the tunnel; no devices could be verified. In RethinkDNS enable Configure → Network → “Do not route Private IPs” / “Exclude Private IPs” (or allow NetMap to bypass the VPN as fallback).</string>
+    <string name="network_vpn_lan_bypass_hint">VPN active – private IPs are routed directly via Wi-Fi/Ethernet.</string>
+    <string name="network_vpn_lan_blocked_hint">VPN active and local IPs are routed through the tunnel. In RethinkDNS enable Configure → Network → “Do not route Private IPs” / “Exclude Private IPs” so LAN scans work reliably; internet and WireGuard stay active.</string>
 </resources>

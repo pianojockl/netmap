@@ -17,7 +17,7 @@ class HostVerifierTest {
                 override suspend fun probe(ip: String): ProbeObservation =
                     ProbeObservation(latencyMs = 1, openPorts = listOf(80))
             },
-            verifier = HostVerifier { _, _ -> false },
+            verifier = HostVerifier { _, _ -> null },
         )
         assertNull(probe.probe("192.0.2.1"))
     }
@@ -29,7 +29,7 @@ class HostVerifierTest {
                 override suspend fun probe(ip: String): ProbeObservation =
                     ProbeObservation(latencyMs = 5, openPorts = listOf(80))
             },
-            verifier = HostVerifier { _, _ -> true },
+            verifier = HostVerifier { _, observation -> observation },
         )
         assertNotNull(probe.probe("192.0.2.1"))
     }
@@ -41,9 +41,9 @@ class HostVerifierTest {
             delegate = object : HostProbe {
                 override suspend fun probe(ip: String): ProbeObservation? = null
             },
-            verifier = HostVerifier { _, _ ->
+            verifier = HostVerifier { _, observation ->
                 called = true
-                true
+                observation
             },
         )
         assertNull(probe.probe("192.0.2.1"))

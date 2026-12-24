@@ -45,21 +45,21 @@ private class NetworkSocketBinder(
     private val localIp: String?,
 ) : SocketBinder {
     override fun bind(socket: Socket): Boolean {
-        val ip = localIp
-        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
+        val net = network
+        if (net != null && runCatching { net.bindSocket(socket) }.isSuccess) {
             return true
         }
-        val net = network ?: return false
-        return runCatching { net.bindSocket(socket) }.isSuccess
+        val ip = localIp ?: return false
+        return runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess
     }
 
     override fun bind(socket: DatagramSocket): Boolean {
-        val ip = localIp
-        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
+        val net = network
+        if (net != null && runCatching { net.bindSocket(socket) }.isSuccess) {
             return true
         }
-        val net = network ?: return false
-        return runCatching { net.bindSocket(socket) }.isSuccess
+        val ip = localIp ?: return false
+        return runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess
     }
 
     override fun canBindTcp(): Boolean {

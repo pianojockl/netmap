@@ -133,9 +133,12 @@ Aktuell: 49 Tests.
   Interception keine falschen „offenen Ports“ auf allen Adressen erzeugt.
   Ist das nicht möglich, verifiziert NetMap Hosts und Ports zusätzlich über
   System-ICMP, ARP/MAC und echte Protokollantworten (HTTP/SSH/TLS) und
-  verwirft unbestätigte VPN-Fakes. Bleibt nichts übrig, erscheint ein
-  klarer Hinweis zu VPN/RethinkDNS. Ist nur eine VPN-Schnittstelle vorhanden,
-  erscheint ein Hinweis.
+  verwirft unbestätigte VPN-Fakes. Für RethinkDNS/WireGuard empfiehlt die App
+  die Einstellung **Configure → Network → „Do not route Private IPs“ /
+  „Exclude Private IPs“**: dann läuft der Internet-/WireGuard-Verkehr weiter
+  über das VPN, während lokale 192.168.x.x-Scans direkt über WLAN/Ethernet
+  gehen. Bleibt nichts übrig, erscheint ein klarer Hinweis. Ist nur eine
+  VPN-Schnittstelle vorhanden, erscheint ein Hinweis.
 
 ## Roadmap
 
