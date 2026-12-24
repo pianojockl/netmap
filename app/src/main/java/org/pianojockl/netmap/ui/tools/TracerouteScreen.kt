@@ -143,7 +143,7 @@ fun TracerouteScreen(
                             }
                         }
                         Text(
-                            text = stringResource(R.string.traceroute_timeout),
+                            text = stringResource(R.string.traceroute_timeout_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

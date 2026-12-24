@@ -178,7 +178,7 @@
     <string name="device_wol_success">Magic packet sent</string>
     <string name="device_wol_error">Could not send magic packet</string>
     <string name="traceroute_max_hops">Max. hops</string>
-    <string name="traceroute_timeout">Timeout per probe</string>
+    <string name="traceroute_timeout_label">Timeout per probe</string>
     <string name="traceroute_timeout_value">%1$d s</string>
     <string name="traceroute_accurate">3 probes per hop</string>
     <string name="traceroute_copy_result">Copy result</string>
