@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.pianojockl.netmap.data.history.HistoryDao
 import org.pianojockl.netmap.data.history.ScanSessionEntity
 import org.pianojockl.netmap.data.vendor.VendorDatabase
+import org.pianojockl.netmap.domain.ArpTable
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.DiscoveredService
 import org.pianojockl.netmap.domain.IpUtils
@@ -39,6 +40,8 @@ class NetRepository(
     private val cachedDevices = ConcurrentHashMap<String, DiscoveredDevice>()
 
     fun networkSnapshot(): NetworkSnapshot = networkInfoProvider.snapshot()
+
+    fun observeNetwork(): Flow<NetworkSnapshot> = networkInfoProvider.observe()
 
     fun observeHistory(): Flow<List<ScanSessionEntity>> = historyDao.observeSessions()
 
@@ -101,7 +104,7 @@ class NetRepository(
     }
 
     suspend fun enrichDevice(ip: String): DiscoveredDevice {
-        val arp = withContext(Dispatchers.IO) { IpUtils.readArpTable() }
+        val arp = withContext(Dispatchers.IO) { ArpTable.read() }
         val vendorDb = withContext(Dispatchers.IO) { vendorDatabaseProvider() }
         val existing = cachedDevices[ip]
         val mac = arp[ip] ?: existing?.mac

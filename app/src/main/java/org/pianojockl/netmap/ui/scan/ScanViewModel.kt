@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.pianojockl.netmap.data.NetRepository
@@ -36,15 +37,34 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
 
     private var scanJob: Job? = null
+    private var networkJob: Job? = null
     private var lastAutoTarget: String? = null
     private var nextScanId: Long = 0L
 
     init {
-        refreshNetwork()
+        observeNetwork()
+    }
+
+    private fun observeNetwork() {
+        networkJob?.cancel()
+        networkJob = viewModelScope.launch {
+            try {
+                repository.observeNetwork().collect { snapshot ->
+                    applyNetworkSnapshot(snapshot)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                applyNetworkSnapshot(repository.networkSnapshot())
+            }
+        }
     }
 
     fun refreshNetwork() {
-        val snapshot = repository.networkSnapshot()
+        applyNetworkSnapshot(repository.networkSnapshot())
+    }
+
+    private fun applyNetworkSnapshot(snapshot: NetworkSnapshot) {
         _uiState.update { current ->
             val auto = snapshot.cidr ?: DEFAULT_NETWORK
             val newTarget = if (current.target.isBlank() || current.target == lastAutoTarget) {

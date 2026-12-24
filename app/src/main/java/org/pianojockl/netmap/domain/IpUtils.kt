@@ -1,8 +1,5 @@
 package org.pianojockl.netmap.domain
 
-import java.io.File
-import java.util.concurrent.TimeUnit
-
 data class IpRange(
     val start: Long,
     val end: Long,
@@ -126,51 +123,6 @@ object IpUtils {
     fun vendorPrefix(mac: String?): String? {
         val normalized = normalizeMac(mac) ?: return null
         return normalized.replace(":", "").take(6)
-    }
-
-    fun readArpTable(): Map<String, String> {
-        val result = mutableMapOf<String, String>()
-        runCatching {
-            val file = File("/proc/net/arp")
-            if (file.canRead()) {
-                file.readLines().drop(1).forEach { line ->
-                    val parts = line.trim().split(Regex("\\s+"))
-                    if (parts.size >= 4) {
-                        val ip = parts[0]
-                        val flags = parts[2]
-                        val mac = parts[3]
-                        val normalized = normalizeMac(mac)
-                        if (flags != "0x0" && isValidIpv4(ip) && normalized != null) {
-                            result[ip] = normalized
-                        }
-                    }
-                }
-            }
-        }
-        if (result.isEmpty()) {
-            runCatching {
-                val process = ProcessBuilder("ip", "neigh", "show")
-                    .redirectErrorStream(true)
-                    .start()
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                process.waitFor(1, TimeUnit.SECONDS)
-                output.lineSequence().forEach { line ->
-                    val parts = line.trim().split(Regex("\\s+"))
-                    val ip = parts.firstOrNull() ?: return@forEach
-                    val lladdrIndex = parts.indexOf("lladdr")
-                    val mac = if (lladdrIndex >= 0 && lladdrIndex + 1 < parts.size) {
-                        parts[lladdrIndex + 1]
-                    } else {
-                        null
-                    }
-                    val normalized = normalizeMac(mac)
-                    if (isValidIpv4(ip) && normalized != null) {
-                        result[ip] = normalized
-                    }
-                }
-            }
-        }
-        return result
     }
 
     private fun maskFor(prefix: Int): Long =

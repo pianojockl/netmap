@@ -2,21 +2,10 @@
     <string name="app_name">NetMap</string>
 
     <string name="action_back">Zurück</string>
-    <string name="action_retry">Erneut versuchen</string>
     <string name="action_cancel">Abbrechen</string>
-    <string name="action_close">Schließen</string>
     <string name="action_delete">Löschen</string>
-    <string name="action_clear">Leeren</string>
     <string name="action_refresh">Aktualisieren</string>
-    <string name="action_start">Starten</string>
-    <string name="action_stop">Stoppen</string>
-    <string name="action_copy">Kopieren</string>
-    <string name="action_ok">OK</string>
     <string name="action_open">Öffnen</string>
-    <string name="unknown">Unbekannt</string>
-    <string name="none">Keine</string>
-    <string name="copied">Kopiert</string>
-    <string name="loading">Wird geladen …</string>
 
     <string name="tab_scan">Scan</string>
     <string name="tab_history">Verlauf</string>
@@ -26,12 +15,10 @@
     <string name="scan_title">NetMap</string>
     <string name="scan_subtitle">Geräte in deinem Netzwerk entdecken</string>
     <string name="network_card_title">Aktuelles Netzwerk</string>
-    <string name="network_transport">Verbindung</string>
     <string name="network_local_ip">Lokale IP</string>
     <string name="network_subnet">Subnetz</string>
     <string name="network_gateway">Gateway</string>
     <string name="network_dns">DNS</string>
-    <string name="network_offline">Offline</string>
     <string name="network_unknown">Nicht verfügbar</string>
     <string name="transport_wifi">WLAN</string>
     <string name="transport_cellular">Mobilfunk</string>
@@ -48,7 +35,6 @@
     <string name="scan_start">Netzwerk scannen</string>
     <string name="scan_stop">Stoppen</string>
     <string name="scan_progress">Prüfe %1$d von %2$d Hosts · %3$d gefunden</string>
-    <string name="scan_scanning">Netzwerk wird gescannt …</string>
     <string name="scan_devices_title">Geräte (%1$d)</string>
     <string name="scan_empty_title">Noch keine Geräte gefunden</string>
     <string name="scan_empty_hint">Starte einen Scan, um Geräte im ausgewählten Netzwerk zu entdecken.</string>
@@ -61,12 +47,10 @@
     <string name="scan_latency">%1$d ms</string>
     <string name="scan_unknown_vendor">Unbekannter Hersteller</string>
     <string name="scan_use_current">Aktuelles Netzwerk übernehmen</string>
-    <string name="scan_network_detected">Erkannt: %1$s</string>
     <string name="scan_scanning_hint">App während des Scans geöffnet lassen. Die Erkennung nutzt ICMP, TCP-Probes und die ARP-Tabelle.</string>
     <string name="scan_target_max">Max. 1024 Hosts pro Scan</string>
 
     <string name="device_title">Gerät</string>
-    <string name="device_ip">IP-Adresse</string>
     <string name="device_hostname">Hostname</string>
     <string name="device_mac">MAC-Adresse</string>
     <string name="device_vendor">Hersteller</string>
@@ -75,7 +59,6 @@
     <string name="device_unknown">Unbekannt</string>
     <string name="device_refresh">Info aktualisieren</string>
     <string name="device_port_scan_title">Port-Scan</string>
-    <string name="device_port_preset">Voreinstellung</string>
     <string name="device_port_custom">Eigene Ports</string>
     <string name="device_port_custom_hint">z. B. 22,80,443,8000-8100</string>
     <string name="device_port_invalid">Ungültige Portliste</string>
@@ -86,8 +69,6 @@
     <string name="device_port_open_title">Offene Ports (%1$d)</string>
     <string name="device_port_none">Keine offenen Ports gefunden</string>
     <string name="device_port_empty_hint">Wähle eine Voreinstellung oder gib eigene Ports ein.</string>
-    <string name="device_port_service">Dienst</string>
-    <string name="device_port_banner">Banner</string>
     <string name="device_traceroute">Traceroute zu diesem Gerät</string>
     <string name="device_scan_error">Port-Scan fehlgeschlagen: %1$s</string>
     <string name="device_preset_top20">Top 20</string>
@@ -96,7 +77,6 @@
     <string name="device_preset_common">Häufig</string>
     <string name="device_preset_custom">Eigene</string>
     <string name="device_port_latency">%1$d ms</string>
-    <string name="device_ports_summary">%1$d offen</string>
 
     <string name="history_title">Verlauf</string>
     <string name="history_empty_title">Noch keine Scans</string>
@@ -113,7 +93,6 @@
     <string name="history_started">Datum</string>
     <string name="history_devices_title">Geräte (%1$d)</string>
     <string name="history_no_devices">In diesem Scan wurden keine Geräte gefunden.</string>
-    <string name="history_clear_done">Verlauf geleert</string>
     <string name="history_duration_seconds">%1$d s</string>
 
     <string name="tools_title">Tools</string>
@@ -133,7 +112,6 @@
     <string name="traceroute_hops_title">Hops (%1$d)</string>
     <string name="traceroute_empty_title">Noch keine Hops</string>
     <string name="traceroute_empty_hint">Gib ein Ziel ein, um den Netzwerkpfad zu verfolgen.</string>
-    <string name="traceroute_hop">Hop %1$d</string>
     <string name="traceroute_timeout">Timeout</string>
     <string name="traceroute_reached">Ziel erreicht</string>
     <string name="traceroute_error">Traceroute fehlgeschlagen: %1$s</string>

@@ -9,39 +9,21 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.pianojockl.netmap.data.vendor.VendorDatabase
+import org.pianojockl.netmap.domain.ArpTable
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.IpRange
 import org.pianojockl.netmap.domain.IpUtils
 import org.pianojockl.netmap.domain.ScanProgress
-import java.io.IOException
-import java.net.ConnectException
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.net.SocketTimeoutException
 import java.util.Collections
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 
 class HostDiscovery(
     private val vendorDatabaseProvider: () -> VendorDatabase,
+    private val probe: HostProbe = DefaultHostProbe(),
+    private val arpReader: () -> Map<String, String> = { ArpTable.read() },
+    private val hostnameResolverFactory: () -> HostnameResolver = { DnsHostnameResolver() },
     private val concurrency: Int = 48,
-    private val reachableTimeoutMs: Int = 450,
-    private val tcpTimeoutMs: Int = 250,
 ) {
-    private val probePorts = listOf(80, 443, 22, 445, 139, 53, 8080, 62078)
-
-    private enum class TcpProbe {
-        OPEN,
-        REFUSED,
-        TIMEOUT,
-        FAILED,
-    }
-
     suspend fun discover(
         range: IpRange,
         gatewayIp: String?,
@@ -53,11 +35,9 @@ class HostDiscovery(
         val scanned = AtomicInteger(0)
         val found = AtomicInteger(0)
         val vendorDb = withContext(Dispatchers.IO) { vendorDatabaseProvider() }
-        val initialArp = withContext(Dispatchers.IO) { IpUtils.readArpTable() }
+        val initialArp = withContext(Dispatchers.IO) { arpReader() }
         val devices = Collections.synchronizedMap(LinkedHashMap<String, DiscoveredDevice>())
-        val dnsExecutor = Executors.newFixedThreadPool(4) { runnable ->
-            Thread(runnable, "netmap-dns").apply { isDaemon = true }
-        }
+        val hostnameResolver = hostnameResolverFactory()
 
         fun publish(device: DiscoveredDevice) {
             val existing = devices.put(device.ip, device)
@@ -72,10 +52,22 @@ class HostDiscovery(
             val jobs = ips.map { ip ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        val probed = probeHost(ip, gatewayIp, initialArp[ip], vendorDb, dnsExecutor)
+                        val observation = probe.probe(ip)
                         ensureActive()
-                        if (probed != null) {
-                            publish(probed)
+                        if (observation != null) {
+                            val mac = IpUtils.normalizeMac(initialArp[ip])
+                            publish(
+                                DiscoveredDevice(
+                                    ip = ip,
+                                    mac = mac,
+                                    vendor = vendorDb.lookup(mac),
+                                    hostname = hostnameResolver.resolve(ip),
+                                    latencyMs = observation.latencyMs,
+                                    openPorts = observation.openPorts,
+                                    isGateway = ip == gatewayIp,
+                                    foundViaArp = false,
+                                ),
+                            )
                         }
                         val done = scanned.incrementAndGet()
                         onProgress(ScanProgress(done, total, found.get(), ip))
@@ -84,11 +76,15 @@ class HostDiscovery(
             }
             jobs.awaitAll()
 
+            ensureActive()
+
             // Refresh the ARP table after probing: local neighbours that did
             // not answer ICMP/TCP may still have a valid MAC entry.
-            val finalArp = withContext(Dispatchers.IO) { IpUtils.readArpTable() }
-            for ((ip, mac) in finalArp) {
+            val finalArp = withContext(Dispatchers.IO) { arpReader() }
+            var arpChanged = false
+            for ((ip, rawMac) in finalArp) {
                 if (!range.contains(ip)) continue
+                val mac = IpUtils.normalizeMac(rawMac) ?: continue
                 val existing = devices[ip]
                 if (existing != null) {
                     if (existing.mac == null) {
@@ -99,114 +95,31 @@ class HostDiscovery(
                         )
                         devices[ip] = updated
                         onDevice(updated)
+                        arpChanged = true
                     }
                 } else {
-                    val device = DiscoveredDevice(
-                        ip = ip,
-                        mac = mac,
-                        vendor = vendorDb.lookup(mac),
-                        hostname = null,
-                        latencyMs = null,
-                        openPorts = emptyList(),
-                        isGateway = ip == gatewayIp,
-                        foundViaArp = true,
+                    publish(
+                        DiscoveredDevice(
+                            ip = ip,
+                            mac = mac,
+                            vendor = vendorDb.lookup(mac),
+                            hostname = null,
+                            latencyMs = null,
+                            openPorts = emptyList(),
+                            isGateway = ip == gatewayIp,
+                            foundViaArp = true,
+                        ),
                     )
-                    publish(device)
+                    arpChanged = true
                 }
             }
+            if (arpChanged) {
+                onProgress(ScanProgress(total, total, found.get(), null))
+            }
         } finally {
-            dnsExecutor.shutdownNow()
+            hostnameResolver.close()
         }
 
         devices.values.sortedBy { IpUtils.ipToLong(it.ip) ?: 0L }
     }
-
-    private fun probeHost(
-        ip: String,
-        gatewayIp: String?,
-        knownMac: String?,
-        vendorDb: VendorDatabase,
-        dnsExecutor: ExecutorService,
-    ): DiscoveredDevice? {
-        val address = runCatching { InetAddress.getByName(ip) }.getOrNull() ?: return null
-        var latency: Long? = null
-        var alive = false
-        val openPorts = mutableListOf<Int>()
-
-        val start = System.nanoTime()
-        val reachable = runCatching { address.isReachable(reachableTimeoutMs) }.getOrDefault(false)
-        if (reachable) {
-            alive = true
-            latency = elapsedMs(start)
-        } else {
-            for (port in probePorts) {
-                val probeStart = System.nanoTime()
-                when (tcpProbe(address, port, tcpTimeoutMs)) {
-                    TcpProbe.OPEN -> {
-                        alive = true
-                        openPorts.add(port)
-                        if (latency == null) latency = elapsedMs(probeStart)
-                    }
-                    TcpProbe.REFUSED -> {
-                        alive = true
-                        if (latency == null) latency = elapsedMs(probeStart)
-                    }
-                    TcpProbe.TIMEOUT, TcpProbe.FAILED -> Unit
-                }
-                if (alive) break
-            }
-        }
-
-        if (!alive) return null
-
-        return DiscoveredDevice(
-            ip = ip,
-            mac = knownMac,
-            vendor = vendorDb.lookup(knownMac),
-            hostname = reverseLookup(ip, dnsExecutor),
-            latencyMs = latency,
-            openPorts = openPorts,
-            isGateway = ip == gatewayIp,
-            foundViaArp = false,
-        )
-    }
-
-    private fun tcpProbe(address: InetAddress, port: Int, timeoutMs: Int): TcpProbe {
-        return try {
-            Socket().use { socket ->
-                socket.connect(InetSocketAddress(address, port), timeoutMs)
-            }
-            TcpProbe.OPEN
-        } catch (e: ConnectException) {
-            val message = e.message?.lowercase().orEmpty()
-            if (message.contains("refused")) TcpProbe.REFUSED else TcpProbe.FAILED
-        } catch (_: SocketTimeoutException) {
-            TcpProbe.TIMEOUT
-        } catch (_: IOException) {
-            TcpProbe.FAILED
-        } catch (_: Exception) {
-            TcpProbe.FAILED
-        }
-    }
-
-    private fun reverseLookup(ip: String, executor: ExecutorService): String? {
-        val future = executor.submit(Callable {
-            runCatching {
-                val host = InetAddress.getByName(ip).canonicalHostName
-                host.takeIf { it != ip && it.isNotBlank() }
-            }.getOrNull()
-        })
-        return try {
-            future.get(400, TimeUnit.MILLISECONDS)
-        } catch (_: TimeoutException) {
-            future.cancel(true)
-            null
-        } catch (_: Exception) {
-            future.cancel(true)
-            null
-        }
-    }
-
-    private fun elapsedMs(startNanos: Long): Long =
-        ((System.nanoTime() - startNanos) / 1_000_000L).coerceAtLeast(0L)
 }

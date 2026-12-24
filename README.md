@@ -44,16 +44,28 @@ Alle Scan-Ergebnisse bleiben lokal auf dem Gerät.
 > Bitte nur Netzwerke scannen, die dir gehören oder für die du eine
 > Berechtigung hast.
 
+## APK herunterladen
+
+Nach jedem grünen Build auf `main` wird ein minifizierter Release-Build
+(R8 + Resource-Shrinking) als Rolling Release `latest` aktualisiert:
+
+**[netmap.apk herunterladen](https://github.com/pianojockl/netmap/releases/download/latest/netmap.apk)**
+
+- Signiert mit dem CI-Debug-Keystore, damit Test-APKs über bestehende
+  Installationen aktualisieren.
+- Debug-APK und `mapping.txt.gz` liegen ebenfalls im Release.
+- Installation: Datei aufs Gerät kopieren und öffnen, oder
+  `adb install -r netmap.apk`.
+
 ## Bauen und Installieren
 
 Da auf FreeBSD kein Android-SDK installiert ist, laufen Builds, Tests und Lint
-über GitHub Actions (`assembleDebug testDebugUnitTest lintDebug`).
+über GitHub Actions (`assembleDebug assembleRelease testDebugUnitTest lintDebug`).
 
-- Jeder Build auf `main` erzeugt das Workflow-Artefakt `netmap-debug` mit
-  `netmap-<versionName>-debug.apk`.
-- Tags (`v*`) erzeugen ein GitHub-Release mit dem APK.
-- Installation: APK aufs Gerät kopieren und öffnen oder
-  `adb install -r netmap-<version>-debug.apk`.
+- Jeder Build auf `main` erzeugt das Workflow-Artefakt `netmap-apk` und
+  aktualisiert das Rolling Release `latest`.
+- Tags (`v*`) erzeugen ein versioniertes GitHub-Release mit Release-APK,
+  Debug-APK und Mapping.
 
 Lokal auf einem Rechner mit Android-SDK:
 
@@ -71,7 +83,11 @@ JVM-Unit-Tests decken ab:
 - IPv4-/CIDR-/Bereichs-Parsing und MAC-Normalisierung (`IpUtilsTest`)
 - Portlisten- und Preset-Parsing (`PortSpecTest`)
 - Traceroute-Ausgaben des System-Pings (`TracerouteParserTest`)
+- ARP-Tabellen-Parsing (`/proc/net/arp` und `ip neigh`, `ArpTableTest`)
+- Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
+
+Aktuell: 30 Tests.
 
 ## Grenzen und Hinweise
 

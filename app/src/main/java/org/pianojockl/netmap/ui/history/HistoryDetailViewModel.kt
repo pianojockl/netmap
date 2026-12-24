@@ -3,6 +3,7 @@ package org.pianojockl.netmap.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,8 +33,20 @@ class HistoryDetailViewModel(
     fun load() {
         _uiState.update { it.copy(loading = true) }
         viewModelScope.launch {
-            val session = runCatching { repository.historySession(sessionId) }.getOrNull()
-            val devices = runCatching { repository.historyDevices(sessionId) }.getOrDefault(emptyList())
+            val session = try {
+                repository.historySession(sessionId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val devices = try {
+                repository.historyDevices(sessionId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
             repository.cacheDevices(devices)
             _uiState.update {
                 it.copy(

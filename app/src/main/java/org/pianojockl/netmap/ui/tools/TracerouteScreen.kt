@@ -48,7 +48,6 @@ import org.pianojockl.netmap.domain.TracerouteHop
 import org.pianojockl.netmap.ui.components.DetailScaffold
 import org.pianojockl.netmap.ui.components.EmptyState
 import org.pianojockl.netmap.ui.components.ErrorCard
-import org.pianojockl.netmap.ui.components.PillBadge
 import org.pianojockl.netmap.ui.components.SectionTitle
 
 @Composable

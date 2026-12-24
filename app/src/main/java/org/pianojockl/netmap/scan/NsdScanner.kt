@@ -3,6 +3,7 @@ package org.pianojockl.netmap.scan
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +41,13 @@ class NsdScanner(private val context: Context) {
             awaitClose { }
             return@callbackFlow
         }
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val multicastLock = runCatching {
+            wifiManager?.createMulticastLock("netmap-mdns")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.getOrNull()
         val pending = Channel<NsdServiceInfo>(Channel.UNLIMITED)
         val resolveJob = launch(Dispatchers.IO) {
             for (service in pending) {
@@ -87,6 +95,7 @@ class NsdScanner(private val context: Context) {
             }
             pending.close()
             resolveJob.cancel()
+            runCatching { multicastLock?.release() }
         }
     }
 

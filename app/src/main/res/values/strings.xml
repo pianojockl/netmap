@@ -2,21 +2,10 @@
     <string name="app_name">NetMap</string>
 
     <string name="action_back">Back</string>
-    <string name="action_retry">Retry</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_close">Close</string>
     <string name="action_delete">Delete</string>
-    <string name="action_clear">Clear</string>
     <string name="action_refresh">Refresh</string>
-    <string name="action_start">Start</string>
-    <string name="action_stop">Stop</string>
-    <string name="action_copy">Copy</string>
-    <string name="action_ok">OK</string>
     <string name="action_open">Open</string>
-    <string name="unknown">Unknown</string>
-    <string name="none">None</string>
-    <string name="copied">Copied</string>
-    <string name="loading">Loading…</string>
 
     <string name="tab_scan">Scan</string>
     <string name="tab_history">History</string>
@@ -26,12 +15,10 @@
     <string name="scan_title">NetMap</string>
     <string name="scan_subtitle">Discover devices in your network</string>
     <string name="network_card_title">Current network</string>
-    <string name="network_transport">Connection</string>
     <string name="network_local_ip">Local IP</string>
     <string name="network_subnet">Subnet</string>
     <string name="network_gateway">Gateway</string>
     <string name="network_dns">DNS</string>
-    <string name="network_offline">Offline</string>
     <string name="network_unknown">Not available</string>
     <string name="transport_wifi">Wi-Fi</string>
     <string name="transport_cellular">Cellular</string>
@@ -48,7 +35,6 @@
     <string name="scan_start">Scan network</string>
     <string name="scan_stop">Stop</string>
     <string name="scan_progress">Checking %1$d of %2$d hosts · %3$d found</string>
-    <string name="scan_scanning">Scanning network…</string>
     <string name="scan_devices_title">Devices (%1$d)</string>
     <string name="scan_empty_title">No devices found yet</string>
     <string name="scan_empty_hint">Start a scan to discover devices in the selected network.</string>
@@ -61,12 +47,10 @@
     <string name="scan_latency">%1$d ms</string>
     <string name="scan_unknown_vendor">Unknown vendor</string>
     <string name="scan_use_current">Use current network</string>
-    <string name="scan_network_detected">Detected: %1$s</string>
     <string name="scan_scanning_hint">Keep the app open while scanning. Discovery uses ICMP, TCP probes and the ARP table.</string>
     <string name="scan_target_max">Max. 1024 hosts per scan</string>
 
     <string name="device_title">Device</string>
-    <string name="device_ip">IP address</string>
     <string name="device_hostname">Hostname</string>
     <string name="device_mac">MAC address</string>
     <string name="device_vendor">Vendor</string>
@@ -75,7 +59,6 @@
     <string name="device_unknown">Unknown</string>
     <string name="device_refresh">Refresh info</string>
     <string name="device_port_scan_title">Port scan</string>
-    <string name="device_port_preset">Preset</string>
     <string name="device_port_custom">Custom ports</string>
     <string name="device_port_custom_hint">e.g. 22,80,443,8000-8100</string>
     <string name="device_port_invalid">Invalid port list</string>
@@ -86,8 +69,6 @@
     <string name="device_port_open_title">Open ports (%1$d)</string>
     <string name="device_port_none">No open ports found</string>
     <string name="device_port_empty_hint">Choose a preset or enter custom ports.</string>
-    <string name="device_port_service">Service</string>
-    <string name="device_port_banner">Banner</string>
     <string name="device_traceroute">Traceroute to this device</string>
     <string name="device_scan_error">Port scan failed: %1$s</string>
     <string name="device_preset_top20">Top 20</string>
@@ -96,7 +77,6 @@
     <string name="device_preset_common">Common</string>
     <string name="device_preset_custom">Custom</string>
     <string name="device_port_latency">%1$d ms</string>
-    <string name="device_ports_summary">%1$d open</string>
 
     <string name="history_title">History</string>
     <string name="history_empty_title">No scans yet</string>
@@ -113,7 +93,6 @@
     <string name="history_started">Date</string>
     <string name="history_devices_title">Devices (%1$d)</string>
     <string name="history_no_devices">No devices were found in this scan.</string>
-    <string name="history_clear_done">History cleared</string>
     <string name="history_duration_seconds">%1$d s</string>
 
     <string name="tools_title">Tools</string>
@@ -133,7 +112,6 @@
     <string name="traceroute_hops_title">Hops (%1$d)</string>
     <string name="traceroute_empty_title">No hops yet</string>
     <string name="traceroute_empty_hint">Enter a target to trace the network path.</string>
-    <string name="traceroute_hop">Hop %1$d</string>
     <string name="traceroute_timeout">Timeout</string>
     <string name="traceroute_reached">Destination reached</string>
     <string name="traceroute_error">Traceroute failed: %1$s</string>

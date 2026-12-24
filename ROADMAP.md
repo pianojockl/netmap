@@ -5,9 +5,10 @@ Arbeitspakete und die Abnahmekriterien für die Weiterentwicklung von NetMap.
 Die Reihenfolge ist als Empfehlung gedacht: erst Stabilität und Testbarkeit,
 dann neue Scan-Funktionen, danach Verlauf/Gerätegedächtnis und UI-Feinschliff.
 
-**Aktueller Stand:** Version `0.1.0` (`versionCode = 1`), Commit `58f13f8`.
-Der Basis-Build (`assembleDebug testDebugUnitTest lintDebug`) ist auf GitHub
-Actions grün. Es gibt 23 reine JVM-Unit-Tests.
+**Aktueller Stand:** Version `0.2.0` (`versionCode = 2`), **M1 umgesetzt**.
+Der Build (`assembleDebug assembleRelease testDebugUnitTest lintDebug`) ist auf
+GitHub Actions grün; es gibt 30 reine JVM-Unit-Tests. Jeder Build auf `main`
+aktualisiert das Rolling Release `latest` mit einem minifizierten APK.
 
 ---
 
@@ -75,7 +76,7 @@ app/src/main/java/org/pianojockl/netmap/
 **Ziel:** Scans zuverlässiger machen, Netzwerkwechsel automatisch erkennen und
 die Scan-Engine testbar machen.
 
-- [ ] **Netzwerkwechsel live erkennen**
+- [x] **Netzwerkwechsel live erkennen**
   - `NetworkInfoProvider` um einen `NetworkCallback` erweitern
     (`ConnectivityManager.registerDefaultNetworkCallback`) und als
     `Flow<NetworkSnapshot>` bereitstellen; in `ScanViewModel` sammeln und
@@ -87,14 +88,14 @@ die Scan-Engine testbar machen.
     Netzwerkkarte ohne App-Neustart; ein manuell eingegebenes Ziel bleibt
     erhalten.
 
-- [ ] **Multicast-Lock für mDNS**
+- [x] **Multicast-Lock für mDNS**
   - In `NsdScanner.discover()` vor dem Start der Discovery einen
     `WifiManager.MulticastLock` erwerben (`CHANGE_WIFI_MULTICAST_STATE` ist im
     Manifest bereits vorhanden) und in `awaitClose` zuverlässig freigeben.
   - Akzeptanz: Lock wird auch bei Abbruch/Fehler freigegeben; Code kompiliert
     ohne neue Permission.
 
-- [ ] **HostDiscovery testbar und schneller machen**
+- [x] **HostDiscovery testbar und schneller machen**
   - Probes hinter eine kleine Schnittstelle ziehen, z. B.
     `HostProbe { suspend fun probe(ip: String): ProbeResult }`, mit einer
     Produktivimplementierung (ICMP/TCP/ARP) und einer Fake-Implementierung für
@@ -111,7 +112,7 @@ die Scan-Engine testbar machen.
     Sortierung nach IP, Abbrechen.
   - Akzeptanz: bestehende Funktionen unverändert; neue Tests laufen in CI.
 
-- [ ] **ARP-Lesepfad robuster machen**
+- [x] **ARP-Lesepfad robuster machen**
   - `/proc/net/arp`-Parsing und `ip neigh show`-Fallback in eine testbare
     Funktion mit Parser-Tests auslagern (Beispielzeilen für beide Formate).
   - Auf Android-10+-Geräten mit fehlendem Zugriff darf der Scan nicht fehlschlagen,
@@ -120,7 +121,7 @@ die Scan-Engine testbar machen.
   - Akzeptanz: Parser-Tests decken IPv4, ungültige MACs, `0x0`-Flags,
     `lladdr`-Format ab.
 
-- [ ] **Aufräumen / kleine Bugs**
+- [x] **Aufräumen / kleine Bugs**
   - Unbenutzte Imports und unbenutzte String-Ressourcen entfernen.
   - `runCatching`-Warnungen in `IpUtils.readArpTable` beseitigen.
   - `ServicesViewModel`/`ScanViewModel`: Cancellation-Rennen bereits
