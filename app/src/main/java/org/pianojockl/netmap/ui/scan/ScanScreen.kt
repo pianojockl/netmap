@@ -227,6 +227,12 @@ private fun NetworkCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+            } else if (snapshot.vpnActive) {
+                Text(
+                    text = stringResource(R.string.network_vpn_bypass_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (snapshot.cidr != null) {
                 TextButton(onClick = onUseCurrent) {

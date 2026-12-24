@@ -24,17 +24,23 @@ fun interface UdpProbe {
     fun probe(address: InetAddress, port: Int, timeoutMs: Int): UdpProbeOutcome
 }
 
-class DefaultUdpProbe : UdpProbe {
+class DefaultUdpProbe(
+    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
+) : UdpProbe {
     override fun probe(address: InetAddress, port: Int, timeoutMs: Int): UdpProbeOutcome {
         return try {
             DatagramSocket().use { socket ->
-                socket.connect(address, port)
-                socket.soTimeout = timeoutMs
-                val payload = ByteArray(1)
-                socket.send(DatagramPacket(payload, payload.size))
-                val response = ByteArray(512)
-                socket.receive(DatagramPacket(response, response.size))
-                UdpProbeOutcome.Response
+                if (!socketBinder.bind(socket)) {
+                    UdpProbeOutcome.Failed
+                } else {
+                    socket.connect(address, port)
+                    socket.soTimeout = timeoutMs
+                    val payload = ByteArray(1)
+                    socket.send(DatagramPacket(payload, payload.size))
+                    val response = ByteArray(512)
+                    socket.receive(DatagramPacket(response, response.size))
+                    UdpProbeOutcome.Response
+                }
             }
         } catch (_: PortUnreachableException) {
             UdpProbeOutcome.Closed

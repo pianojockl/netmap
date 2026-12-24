@@ -100,6 +100,7 @@ JVM-Unit-Tests decken ab:
 - Traceroute-Ausgaben des System-Pings (`TracerouteParserTest`)
 - ARP-Tabellen-Parsing (`/proc/net/arp` und `ip neigh`, `ArpTableTest`)
 - Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
+- Socket-Bindung / keine Fehlalarme bei fehlgeschlagenem LAN-Bind (`HostProbeTest`)
 - UDP-Scan-Zustände und Fortschritt (`UdpScannerTest`)
 - Ping-Zusammenfassung und Ping-Ausgaben-Parsing (`PingRunnerTest`)
 - Wake-on-LAN-Magic-Packet (`WolSenderTest`)
@@ -107,7 +108,7 @@ JVM-Unit-Tests decken ab:
   `TracerouteParserTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
 
-Aktuell: 44 Tests.
+Aktuell: 45 Tests.
 
 ## Grenzen und Hinweise
 
@@ -126,8 +127,10 @@ Aktuell: 44 Tests.
   App zeigt dann eine Berechtigungskarte auf dem Scan-Bildschirm.
 - **VPN:** NetMap wählt bevorzugt die dahinterliegende WLAN-/Ethernet-
   Schnittstelle statt eines VPN-Tunnels (und ignoriert die Dummy-Gateway-
-  Adresse `0.0.0.0`). Ist nur eine VPN-Schnittstelle vorhanden, erscheint ein
-  Hinweis.
+  Adresse `0.0.0.0`). Scan-Sockets werden direkt an diese LAN-Schnittstelle
+  gebunden, damit VPN-/Tun2Socks-Interception keine falschen „offenen Ports“
+  auf allen Adressen erzeugt. Ist nur eine VPN-Schnittstelle vorhanden,
+  erscheint ein Hinweis.
 
 ## Roadmap
 

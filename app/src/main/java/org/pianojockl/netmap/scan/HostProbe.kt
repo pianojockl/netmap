@@ -25,6 +25,8 @@ class DefaultHostProbe(
     private val reachableTimeoutMs: Int = 350,
     private val tcpTimeoutMs: Int = 200,
     private val probePorts: List<Int> = DEFAULT_PROBE_PORTS,
+    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
+    private val useIcmp: Boolean = true,
 ) : HostProbe {
     private enum class TcpState {
         OPEN,
@@ -42,15 +44,24 @@ class DefaultHostProbe(
     override suspend fun probe(ip: String): ProbeObservation? = withContext(Dispatchers.IO) {
         val address = runCatching { InetAddress.getByName(ip) }.getOrNull() ?: return@withContext null
         coroutineScope {
-            val reachableDeferred = async {
-                val start = System.nanoTime()
-                val reachable = runCatching { address.isReachable(reachableTimeoutMs) }.getOrDefault(false)
-                if (reachable) elapsedMs(start) else null
+            // InetAddress.isReachable cannot be bound to a specific network and
+            // may be answered by an active VPN/tun interface. When a VPN is
+            // active we rely only on LAN-bound TCP probes and the ARP table.
+            val reachableDeferred = if (useIcmp) {
+                async {
+                    val start = System.nanoTime()
+                    val reachable = runCatching {
+                        address.isReachable(reachableTimeoutMs)
+                    }.getOrDefault(false)
+                    if (reachable) elapsedMs(start) else null
+                }
+            } else {
+                null
             }
             val tcpDeferred = probePorts.map { port ->
                 async { probeTcp(address, port, tcpTimeoutMs) }
             }
-            val reachableLatency = reachableDeferred.await()
+            val reachableLatency = reachableDeferred?.await()
             val tcpResults = tcpDeferred.awaitAll()
             val openPorts = tcpResults
                 .filter { it.state == TcpState.OPEN }
@@ -74,9 +85,13 @@ class DefaultHostProbe(
         val start = System.nanoTime()
         val state = try {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(address, port), timeoutMs)
+                if (!socketBinder.bind(socket)) {
+                    TcpState.FAILED
+                } else {
+                    socket.connect(InetSocketAddress(address, port), timeoutMs)
+                    TcpState.OPEN
+                }
             }
-            TcpState.OPEN
         } catch (e: ConnectException) {
             val message = e.message?.lowercase().orEmpty()
             if (message.contains("refused")) TcpState.REFUSED else TcpState.FAILED

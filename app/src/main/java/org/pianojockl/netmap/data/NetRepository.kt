@@ -22,10 +22,13 @@ import org.pianojockl.netmap.domain.ScanProgress
 import org.pianojockl.netmap.domain.ScanResult
 import org.pianojockl.netmap.domain.TargetParseResult
 import org.pianojockl.netmap.domain.TracerouteHop
+import org.pianojockl.netmap.scan.DefaultHostProbe
+import org.pianojockl.netmap.scan.DefaultUdpProbe
 import org.pianojockl.netmap.scan.HostDiscovery
 import org.pianojockl.netmap.scan.NsdScanner
 import org.pianojockl.netmap.scan.PingRunner
 import org.pianojockl.netmap.scan.PortScanner
+import org.pianojockl.netmap.scan.SocketBinder
 import org.pianojockl.netmap.scan.TracerouteRunner
 import org.pianojockl.netmap.scan.UdpScanner
 import org.pianojockl.netmap.scan.WolSender
@@ -39,11 +42,6 @@ class NetRepository(
 ) {
     private val appContext = context.applicationContext
     private val networkInfoProvider = NetworkInfoProvider(appContext)
-    private val hostDiscovery = HostDiscovery(vendorDatabaseProvider)
-    private val portScanner = PortScanner()
-    private val udpScanner = UdpScanner()
-    private val pingRunner = PingRunner()
-    private val wolSender = WolSender()
     private val tracerouteRunner = TracerouteRunner()
     private val nsdScanner = NsdScanner(appContext)
     private val cachedDevices = ConcurrentHashMap<String, DiscoveredDevice>()
@@ -72,8 +70,16 @@ class NetRepository(
             is TargetParseResult.Failure -> throw IllegalArgumentException("Invalid target: ${result.error}")
         }
         val snapshot = networkInfoProvider.snapshot()
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle)
+        val discovery = HostDiscovery(
+            vendorDatabaseProvider = vendorDatabaseProvider,
+            probe = DefaultHostProbe(
+                socketBinder = binder,
+                useIcmp = !snapshot.vpnActive,
+            ),
+        )
         val startedAt = System.currentTimeMillis()
-        val devices = hostDiscovery.discover(
+        val devices = discovery.discover(
             range = parsed.range,
             gatewayIp = snapshot.gateway,
             onProgress = onProgress,
@@ -134,9 +140,12 @@ class NetRepository(
         onProgress: (Int, Int) -> Unit,
         onResult: (OpenPort) -> Unit,
     ): List<OpenPort> {
+        val binder = SocketBinder.forNetworkHandle(networkInfoProvider.snapshot().networkHandle)
         val results = when (protocol) {
-            PortProtocol.TCP -> portScanner.scan(ip, ports, onProgress, onResult)
-            PortProtocol.UDP -> udpScanner.scan(ip, ports, onProgress, onResult)
+            PortProtocol.TCP -> PortScanner(socketBinder = binder)
+                .scan(ip, ports, onProgress, onResult)
+            PortProtocol.UDP -> UdpScanner(probe = DefaultUdpProbe(socketBinder = binder))
+                .scan(ip, ports, onProgress, onResult)
         }
         cachedDevices[ip]?.let { device ->
             val openPorts = if (protocol == PortProtocol.TCP) {
@@ -154,9 +163,19 @@ class NetRepository(
     suspend fun ping(
         host: String,
         onProgress: (PingSummary) -> Unit,
-    ): PingSummary = pingRunner.ping(host, onProgress)
+    ): PingSummary {
+        val snapshot = networkInfoProvider.snapshot()
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle)
+        return PingRunner(
+            socketBinder = binder,
+            useSystemPing = !snapshot.vpnActive,
+        ).ping(host, onProgress)
+    }
 
-    suspend fun wakeOnLan(mac: String): Result<Unit> = wolSender.send(mac)
+    suspend fun wakeOnLan(mac: String): Result<Unit> {
+        val binder = SocketBinder.forNetworkHandle(networkInfoProvider.snapshot().networkHandle)
+        return WolSender(socketBinder = binder).send(mac)
+    }
 
     suspend fun traceroute(
         target: String,

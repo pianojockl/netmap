@@ -196,4 +196,5 @@
     <string name="permission_grant">Berechtigung erteilen</string>
     <string name="permission_open_settings">App-Einstellungen öffnen</string>
     <string name="network_vpn_hint">Es ist nur eine VPN-Schnittstelle aktiv. Für den Scan deines lokalen Netzes bitte WLAN/Ethernet verbinden oder das VPN trennen.</string>
+    <string name="network_vpn_bypass_hint">VPN aktiv – lokale Scans werden direkt an WLAN/Ethernet gebunden, um den VPN-Tunnel zu umgehen.</string>
 </resources>

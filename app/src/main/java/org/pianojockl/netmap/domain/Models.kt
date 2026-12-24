@@ -18,6 +18,8 @@ data class NetworkSnapshot(
     val gateway: String? = null,
     val dnsServers: List<String> = emptyList(),
     val cidr: String? = null,
+    val networkHandle: Long? = null,
+    val vpnActive: Boolean = false,
 )
 
 data class DiscoveredDevice(

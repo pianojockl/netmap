@@ -16,6 +16,7 @@ class NetworkInfoProvider(private val context: Context) {
         val network: Network?,
         val capabilities: NetworkCapabilities?,
         val linkProperties: LinkProperties?,
+        val vpnActive: Boolean,
     )
 
     fun observe(): Flow<NetworkSnapshot> = callbackFlow {
@@ -94,6 +95,10 @@ class NetworkInfoProvider(private val context: Context) {
             null
         }
 
+        val handle = selected.network?.let { network ->
+            runCatching { network.networkHandle }.getOrNull()
+        }
+
         return NetworkSnapshot(
             transport = transport,
             interfaceName = lp?.interfaceName,
@@ -102,13 +107,21 @@ class NetworkInfoProvider(private val context: Context) {
             gateway = gateway,
             dnsServers = dns,
             cidr = cidr,
+            networkHandle = handle,
+            vpnActive = selected.vpnActive,
         )
     }
 
     private fun selectNetwork(cm: ConnectivityManager?): SelectedNetwork {
-        if (cm == null) return SelectedNetwork(null, null, null)
+        if (cm == null) return SelectedNetwork(null, null, null, false)
         val active = cm.activeNetwork
         val candidates = runCatching { cm.allNetworks.toList() }.getOrDefault(emptyList())
+        val vpnActive = candidates.any { network ->
+            runCatching {
+                cm.getNetworkCapabilities(network)
+                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }.getOrDefault(false)
+        }
 
         fun score(network: Network): Int {
             val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull() ?: return -1000
@@ -135,11 +148,12 @@ class NetworkInfoProvider(private val context: Context) {
             .maxByOrNull { it.second }
             ?.first
         val chosen = best ?: active
-        if (chosen == null) return SelectedNetwork(null, null, null)
+        if (chosen == null) return SelectedNetwork(null, null, null, vpnActive)
         return SelectedNetwork(
             network = chosen,
             capabilities = runCatching { cm.getNetworkCapabilities(chosen) }.getOrNull(),
             linkProperties = runCatching { cm.getLinkProperties(chosen) }.getOrNull(),
+            vpnActive = vpnActive,
         )
     }
 }

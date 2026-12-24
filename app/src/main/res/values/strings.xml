@@ -196,4 +196,5 @@
     <string name="permission_grant">Grant permission</string>
     <string name="permission_open_settings">Open app settings</string>
     <string name="network_vpn_hint">Only a VPN interface is active. For scanning your LAN, connect to Wi-Fi/Ethernet or disconnect the VPN.</string>
+    <string name="network_vpn_bypass_hint">VPN active – local scans bind directly to Wi-Fi/Ethernet to bypass the VPN tunnel.</string>
 </resources>
