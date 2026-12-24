@@ -1,0 +1,95 @@
+package org.pianojockl.netmap.domain
+
+enum class NetworkTransport {
+    WIFI,
+    CELLULAR,
+    ETHERNET,
+    VPN,
+    BLUETOOTH,
+    OTHER,
+    NONE,
+}
+
+data class NetworkSnapshot(
+    val transport: NetworkTransport = NetworkTransport.NONE,
+    val interfaceName: String? = null,
+    val localIp: String? = null,
+    val prefixLength: Int? = null,
+    val gateway: String? = null,
+    val dnsServers: List<String> = emptyList(),
+    val cidr: String? = null,
+)
+
+data class DiscoveredDevice(
+    val ip: String,
+    val mac: String? = null,
+    val vendor: String? = null,
+    val hostname: String? = null,
+    val latencyMs: Long? = null,
+    val openPorts: List<Int> = emptyList(),
+    val isGateway: Boolean = false,
+    val foundViaArp: Boolean = false,
+)
+
+data class OpenPort(
+    val port: Int,
+    val service: String,
+    val banner: String? = null,
+    val latencyMs: Long? = null,
+)
+
+data class ScanProgress(
+    val scanned: Int = 0,
+    val total: Int = 0,
+    val found: Int = 0,
+    val currentIp: String? = null,
+) {
+    val fraction: Float
+        get() = if (total <= 0) 0f else scanned.toFloat() / total.toFloat()
+}
+
+data class ScanResult(
+    val network: String,
+    val startedAt: Long,
+    val finishedAt: Long,
+    val devices: List<DiscoveredDevice>,
+)
+
+data class TracerouteHop(
+    val ttl: Int,
+    val ip: String?,
+    val hostname: String? = null,
+    val latencyMs: Long? = null,
+    val timedOut: Boolean = false,
+    val isDestination: Boolean = false,
+)
+
+data class PingProbeResult(
+    val hop: TracerouteHop,
+    val reached: Boolean,
+)
+
+data class DiscoveredService(
+    val name: String,
+    val type: String,
+    val host: String? = null,
+    val port: Int? = null,
+    val addresses: List<String> = emptyList(),
+)
+
+enum class TargetError {
+    EMPTY,
+    INVALID,
+    TOO_LARGE,
+}
+
+sealed interface TargetParseResult {
+    data class Success(
+        val range: IpRange,
+        val normalized: String,
+    ) : TargetParseResult
+
+    data class Failure(
+        val error: TargetError,
+    ) : TargetParseResult
+}

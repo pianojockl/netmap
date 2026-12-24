@@ -1,0 +1,99 @@
+# NetMap
+
+NetMap ist ein lokaler Netzwerk-Scanner für Android (Kotlin, Jetpack Compose,
+Material 3) – inspiriert von [Ning](https://github.com/csicar/Ning), aber mit
+modernerem Interface und zusätzlichen Werkzeugen wie Traceroute und
+benutzerdefinierten Netzwerk-Scans.
+
+## Features
+
+- **Netzwerk-Übersicht:** zeigt Verbindungstyp, lokale IPv4-Adresse, Subnetz,
+  Gateway und DNS-Server des aktiven Netzwerks.
+- **Netzwerk-Scan für selbst gewählte Netze:** CIDR (`192.168.1.0/24`),
+  IP-Bereiche (`192.168.1.10-50` oder `192.168.1.10-192.168.1.50`) oder
+  einzelne IPs; maximal 1024 Hosts pro Scan.
+- **Host-Erkennung:** kombiniert ICMP/TCP-Erreichbarkeit (`InetAddress`),
+  kurze TCP-Verbindungstests auf häufige Ports und die ARP-Tabelle
+  (`/proc/net/arp` bzw. `ip neigh`). Fortschritt und gefundene Geräte
+  erscheinen live.
+- **Geräte-Details:** Hostname (Reverse-DNS), MAC-Adresse, Hersteller über
+  eine gebündelte IEEE-OUI-Datenbank (`oui.tsv`, MA-L), Latenz und bereits
+  erkannte offene Ports.
+- **TCP-Port-Scan:** Voreinstellungen (Top 20, Top 100, Web, Häufig) oder
+  eigene Portliste inkl. Bereichen (`22,80,443,8000-8100`), paralleler Scan
+  mit Service-Namen und optionalem Banner-Grab (HTTP/SSH u. a.).
+- **Traceroute:** Hop-für-Hop-Verfolgung per System-`ping` mit steigendem TTL
+  (kein Root nötig), inkl. Reverse-DNS und Latenz.
+- **Netzwerkdienste:** mDNS-/Bonjour-Erkennung über Android NSD für gängige
+  Diensttypen (`_http._tcp`, `_ssh._tcp`, `_airplay._tcp`, `_googlecast._tcp`,
+  `_ipp._tcp` usw.).
+- **Scan-Verlauf:** abgeschlossene Scans werden lokal in Room gespeichert,
+  können angesehen, einzeln gelöscht oder komplett geleert werden.
+- **Design:** Catppuccin-inspiriertes Hell-/Dunkel-Design (System, Hell,
+  Dunkel), Deutsch und Englisch, kompakte Karten-Oberfläche.
+
+## Berechtigungen
+
+- `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`: Netzwerkinfos,
+  Sockets und Ping.
+- `CHANGE_WIFI_MULTICAST_STATE`: mDNS-/NSD-Erkennung.
+
+Es werden keine Standortberechtigungen und keine externen Dienste benötigt.
+Alle Scan-Ergebnisse bleiben lokal auf dem Gerät.
+
+> Bitte nur Netzwerke scannen, die dir gehören oder für die du eine
+> Berechtigung hast.
+
+## Bauen und Installieren
+
+Da auf FreeBSD kein Android-SDK installiert ist, laufen Builds, Tests und Lint
+über GitHub Actions (`assembleDebug testDebugUnitTest lintDebug`).
+
+- Jeder Build auf `main` erzeugt das Workflow-Artefakt `netmap-debug` mit
+  `netmap-<versionName>-debug.apk`.
+- Tags (`v*`) erzeugen ein GitHub-Release mit dem APK.
+- Installation: APK aufs Gerät kopieren und öffnen oder
+  `adb install -r netmap-<version>-debug.apk`.
+
+Lokal auf einem Rechner mit Android-SDK:
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+Toolchain: AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.16, Compose BOM 2026.12.00,
+Room 2.8.5, `minSdk = 26`, `compileSdk = 37.2` / `targetSdk = 37`.
+
+### Tests
+
+JVM-Unit-Tests decken ab:
+
+- IPv4-/CIDR-/Bereichs-Parsing und MAC-Normalisierung (`IpUtilsTest`)
+- Portlisten- und Preset-Parsing (`PortSpecTest`)
+- Traceroute-Ausgaben des System-Pings (`TracerouteParserTest`)
+- OUI-Herstellerdatenbank (`VendorDatabaseTest`)
+
+## Grenzen und Hinweise
+
+- **Traceroute** nutzt `ping -c 1 -W 1 -t <ttl>`; manche Netze blockieren
+  ICMP, dann erscheinen Timeouts. Root wird nicht benötigt.
+- **Host-Erkennung** ist heuristisch: Firewalls können Geräte verstecken,
+  ARP-Einträge können kurzzeitig veraltet sein.
+- **UDP-Scans** sind nicht enthalten; der Port-Scan arbeitet mit
+  TCP-Verbindungen.
+- **mDNS** hängt vom Android-NSD-Dienst und Multicast im WLAN ab; in manchen
+  Netzen oder auf manchen Geräten werden Dienste gefiltert.
+- **OUI-Daten** decken MA-L (24-Bit-Präfixe) ab; sehr neue oder
+  lokalisierte MAC-Adressen können unbekannt sein.
+
+## Datenquellen und Danksagung
+
+- Herstellerdaten: IEEE OUI Registry (MA-L), <https://standards-oui.ieee.org/>
+- Idee / Funktionsvorbild: Ning von csicar,
+  <https://github.com/csicar/Ning> (LGPL-3.0). NetMap ist eine eigenständige
+  Neuimplementierung ohne übernommenen Code.
+- Weitere Hinweise zu Lizenzen: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+
+## Lizenz
+
+Apache License 2.0 – siehe [`LICENSE`](LICENSE).

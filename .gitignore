@@ -1,0 +1,13 @@
+# Build / IDE
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local reference material (not part of the app)
+_vorbild/
