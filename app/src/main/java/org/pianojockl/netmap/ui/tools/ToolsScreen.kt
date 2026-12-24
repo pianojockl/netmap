@@ -27,8 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.pianojockl.netmap.R
+import org.pianojockl.netmap.ui.components.LocalNetworkPermissionCard
 import org.pianojockl.netmap.ui.components.MainTab
 import org.pianojockl.netmap.ui.components.MainTabScaffold
+import org.pianojockl.netmap.ui.components.rememberLocalNetworkPermissionState
 
 @Composable
 fun ToolsScreen(
@@ -36,6 +38,7 @@ fun ToolsScreen(
     onServicesClick: () -> Unit,
     onNavigateTab: (MainTab) -> Unit,
 ) {
+    val permissionState = rememberLocalNetworkPermissionState()
     MainTabScaffold(
         selectedTab = MainTab.TOOLS,
         title = stringResource(R.string.tools_title),
@@ -48,11 +51,17 @@ fun ToolsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!permissionState.granted) {
+                item {
+                    LocalNetworkPermissionCard(state = permissionState)
+                }
+            }
             item {
                 ToolCard(
                     icon = Icons.Filled.Route,
                     title = stringResource(R.string.tools_traceroute_title),
                     description = stringResource(R.string.tools_traceroute_desc),
+                    enabled = permissionState.granted,
                     onClick = onTracerouteClick,
                 )
             }
@@ -61,6 +70,7 @@ fun ToolsScreen(
                     icon = Icons.Filled.Sensors,
                     title = stringResource(R.string.tools_services_title),
                     description = stringResource(R.string.tools_services_desc),
+                    enabled = permissionState.granted,
                     onClick = onServicesClick,
                 )
             }
@@ -81,12 +91,14 @@ private fun ToolCard(
     icon: ImageVector,
     title: String,
     description: String,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
+                enabled = enabled,
                 onClickLabel = stringResource(R.string.action_open),
                 onClick = onClick,
             ),

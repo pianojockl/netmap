@@ -191,4 +191,9 @@
     <string name="services_copy_address">Adresse kopieren</string>
     <string name="services_ssh_hint">SSH-Dienst erkannt</string>
     <string name="action_close">Schließen</string>
+    <string name="permission_local_network_title">Zugriff auf lokales Netzwerk nötig</string>
+    <string name="permission_local_network_body">Android 17 verlangt die Berechtigung für Geräte in der Nähe bzw. lokales Netzwerk, um Geräte im WLAN zu erreichen. In den Android-Einstellungen heißt sie „Geräte in der Nähe“. Ohne sie ist nur dein eigenes Gerät erreichbar.</string>
+    <string name="permission_grant">Berechtigung erteilen</string>
+    <string name="permission_open_settings">App-Einstellungen öffnen</string>
+    <string name="network_vpn_hint">Es ist nur eine VPN-Schnittstelle aktiv. Für den Scan deines lokalen Netzes bitte WLAN/Ethernet verbinden oder das VPN trennen.</string>
 </resources>

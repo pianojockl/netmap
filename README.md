@@ -47,6 +47,11 @@ benutzerdefinierten Netzwerk-Scans.
 - `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`: Netzwerkinfos,
   Sockets und Ping.
 - `CHANGE_WIFI_MULTICAST_STATE`: mDNS-/NSD-Erkennung.
+- `ACCESS_LOCAL_NETWORK` (Android 17+, Runtime-Berechtigung in der Gruppe
+  **Geräte in der Nähe**) bzw. `NEARBY_WIFI_DEVICES` (Android 13–16, mit
+  `neverForLocation`): Android 17 blockiert lokale Netzwerkverbindungen ohne
+  diese Berechtigung. Die App zeigt beim ersten Start eine Karte zum Erteilen
+  bzw. öffnet die App-Einstellungen, falls die Berechtigung abgelehnt wurde.
 
 Es werden keine Standortberechtigungen und keine externen Dienste benötigt.
 Alle Scan-Ergebnisse bleiben lokal auf dem Gerät.
@@ -116,6 +121,13 @@ Aktuell: 44 Tests.
   Netzen oder auf manchen Geräten werden Dienste gefiltert.
 - **OUI-Daten** decken MA-L (24-Bit-Präfixe) ab; sehr neue oder
   lokalisierte MAC-Adressen können unbekannt sein.
+- **Android 17 / lokales Netzwerk:** Ohne die Berechtigung „Geräte in der
+  Nähe“ (`ACCESS_LOCAL_NETWORK`) blockiert Android lokale Verbindungen; die
+  App zeigt dann eine Berechtigungskarte auf dem Scan-Bildschirm.
+- **VPN:** NetMap wählt bevorzugt die dahinterliegende WLAN-/Ethernet-
+  Schnittstelle statt eines VPN-Tunnels (und ignoriert die Dummy-Gateway-
+  Adresse `0.0.0.0`). Ist nur eine VPN-Schnittstelle vorhanden, erscheint ein
+  Hinweis.
 
 ## Roadmap
 

@@ -79,9 +79,11 @@ import org.pianojockl.netmap.domain.PortState
 import org.pianojockl.netmap.ui.components.DetailScaffold
 import org.pianojockl.netmap.ui.components.ErrorCard
 import org.pianojockl.netmap.ui.components.InfoRow
+import org.pianojockl.netmap.ui.components.LocalNetworkPermissionCard
 import org.pianojockl.netmap.ui.components.PillBadge
 import org.pianojockl.netmap.ui.components.SectionTitle
 import org.pianojockl.netmap.ui.components.copyToClipboard
+import org.pianojockl.netmap.ui.components.rememberLocalNetworkPermissionState
 
 @Composable
 fun DeviceDetailScreen(
@@ -97,6 +99,7 @@ fun DeviceDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val permissionState = rememberLocalNetworkPermissionState()
     val copiedMessage = stringResource(R.string.copied)
     val wolSuccess = stringResource(R.string.device_wol_success)
     val wolError = stringResource(R.string.device_wol_error)
@@ -152,6 +155,11 @@ fun DeviceDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (!permissionState.granted) {
+                item {
+                    LocalNetworkPermissionCard(state = permissionState)
+                }
+            }
             item {
                 DeviceHeaderCard(
                     state = state,
@@ -161,16 +169,25 @@ fun DeviceDetailScreen(
                 )
             }
             item {
-                PingCard(state = state, onStart = viewModel::runPing)
+                PingCard(
+                    state = state,
+                    enabled = permissionState.granted,
+                    onStart = viewModel::runPing,
+                )
             }
             if (state.device.mac != null) {
                 item {
-                    WolCard(state = state, onSend = viewModel::wakeOnLan)
+                    WolCard(
+                        state = state,
+                        enabled = permissionState.granted,
+                        onSend = viewModel::wakeOnLan,
+                    )
                 }
             }
             item {
                 FilledTonalButton(
                     onClick = { onTraceroute(ip) },
+                    enabled = permissionState.granted,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
@@ -185,6 +202,7 @@ fun DeviceDetailScreen(
             item {
                 PortScanCard(
                     state = state,
+                    enabled = permissionState.granted,
                     onPresetChange = viewModel::onPresetChange,
                     onProtocolChange = viewModel::onProtocolChange,
                     onCustomPortsChange = viewModel::onCustomPortsChange,
@@ -378,6 +396,7 @@ private fun CopyButton(label: String, onClick: () -> Unit) {
 @Composable
 private fun PingCard(
     state: DeviceDetailUiState,
+    enabled: Boolean,
     onStart: () -> Unit,
 ) {
     Card(
@@ -448,7 +467,7 @@ private fun PingCard(
             }
             OutlinedButton(
                 onClick = onStart,
-                enabled = !state.pingRunning,
+                enabled = enabled && !state.pingRunning,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
@@ -477,6 +496,7 @@ private fun latencyText(valueMs: Long?): String =
 @Composable
 private fun WolCard(
     state: DeviceDetailUiState,
+    enabled: Boolean,
     onSend: () -> Unit,
 ) {
     Card(
@@ -500,7 +520,7 @@ private fun WolCard(
             )
             OutlinedButton(
                 onClick = onSend,
-                enabled = !state.wolSending,
+                enabled = enabled && !state.wolSending,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.wolSending) {
@@ -522,6 +542,7 @@ private fun WolCard(
 @Composable
 private fun PortScanCard(
     state: DeviceDetailUiState,
+    enabled: Boolean,
     onPresetChange: (PortPreset) -> Unit,
     onProtocolChange: (PortProtocol) -> Unit,
     onCustomPortsChange: (String) -> Unit,
@@ -658,6 +679,7 @@ private fun PortScanCard(
             } else {
                 Button(
                     onClick = onStart,
+                    enabled = enabled,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(

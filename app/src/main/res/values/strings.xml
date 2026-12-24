@@ -191,4 +191,9 @@
     <string name="services_copy_address">Copy address</string>
     <string name="services_ssh_hint">SSH service detected</string>
     <string name="action_close">Close</string>
+    <string name="permission_local_network_title">Local network access needed</string>
+    <string name="permission_local_network_body">Android 17 requires the nearby devices / local network permission to reach devices on your Wi-Fi. In Android settings it appears as “Nearby devices”. Without it, only your own device can be reached.</string>
+    <string name="permission_grant">Grant permission</string>
+    <string name="permission_open_settings">Open app settings</string>
+    <string name="network_vpn_hint">Only a VPN interface is active. For scanning your LAN, connect to Wi-Fi/Ethernet or disconnect the VPN.</string>
 </resources>

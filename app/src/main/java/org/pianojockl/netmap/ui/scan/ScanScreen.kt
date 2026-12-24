@@ -49,15 +49,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.pianojockl.netmap.R
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.NetworkSnapshot
+import org.pianojockl.netmap.domain.NetworkTransport
 import org.pianojockl.netmap.domain.TargetError
 import org.pianojockl.netmap.ui.components.DeviceCard
 import org.pianojockl.netmap.ui.components.EmptyState
 import org.pianojockl.netmap.ui.components.ErrorCard
 import org.pianojockl.netmap.ui.components.InfoRow
+import org.pianojockl.netmap.ui.components.LocalNetworkPermissionCard
 import org.pianojockl.netmap.ui.components.MainTab
 import org.pianojockl.netmap.ui.components.MainTabScaffold
 import org.pianojockl.netmap.ui.components.PillBadge
 import org.pianojockl.netmap.ui.components.SectionTitle
+import org.pianojockl.netmap.ui.components.rememberLocalNetworkPermissionState
 import org.pianojockl.netmap.ui.components.transportLabel
 
 @Composable
@@ -69,6 +72,7 @@ fun ScanScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val permissionState = rememberLocalNetworkPermissionState()
 
     MainTabScaffold(
         selectedTab = MainTab.SCAN,
@@ -97,6 +101,11 @@ fun ScanScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (!permissionState.granted) {
+                item {
+                    LocalNetworkPermissionCard(state = permissionState)
+                }
+            }
             item {
                 NetworkCard(
                     snapshot = state.network,
@@ -106,6 +115,7 @@ fun ScanScreen(
             item {
                 ScanControlCard(
                     state = state,
+                    enabled = permissionState.granted,
                     onTargetChange = viewModel::onTargetChange,
                     onStart = {
                         focusManager.clearFocus()
@@ -211,6 +221,13 @@ private fun NetworkCard(
                     value = snapshot.dnsServers.joinToString(", "),
                 )
             }
+            if (snapshot.transport == NetworkTransport.VPN) {
+                Text(
+                    text = stringResource(R.string.network_vpn_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             if (snapshot.cidr != null) {
                 TextButton(onClick = onUseCurrent) {
                     Icon(
@@ -229,6 +246,7 @@ private fun NetworkCard(
 @Composable
 private fun ScanControlCard(
     state: ScanUiState,
+    enabled: Boolean,
     onTargetChange: (String) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -306,6 +324,7 @@ private fun ScanControlCard(
             } else {
                 Button(
                     onClick = onStart,
+                    enabled = enabled,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
