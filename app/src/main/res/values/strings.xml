@@ -199,4 +199,6 @@
     <string name="vpn_scan_blocked">VPN active and local IPs are routed through the tunnel; no devices could be verified. In RethinkDNS enable Configure → Network → “Do not route Private IPs” / “Exclude Private IPs” (or allow NetMap to bypass the VPN as fallback).</string>
     <string name="network_vpn_lan_bypass_hint">VPN active – private IPs are routed directly via Wi-Fi/Ethernet.</string>
     <string name="network_vpn_lan_blocked_hint">VPN active and local IPs are routed through the tunnel. In RethinkDNS enable Configure → Network → “Do not route Private IPs” / “Exclude Private IPs” so LAN scans work reliably; internet and WireGuard stay active.</string>
+    <string name="scan_fingerprint_guess">Guess: %1$s</string>
+    <string name="traceroute_vpn_external_hint">External ICMP traceroute is routed through the active VPN. RethinkDNS/WireGuard may not forward ICMP TTL errors, so external hops stay empty or time out; LAN traces still work. Disable the VPN briefly to verify.</string>
 </resources>

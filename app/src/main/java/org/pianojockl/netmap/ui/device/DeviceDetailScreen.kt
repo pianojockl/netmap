@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.pianojockl.netmap.R
 import org.pianojockl.netmap.data.NetRepository
+import org.pianojockl.netmap.domain.DeviceFingerprinter
 import org.pianojockl.netmap.domain.OpenPort
 import org.pianojockl.netmap.domain.PortListError
 import org.pianojockl.netmap.domain.PortPreset
@@ -128,6 +129,16 @@ fun DeviceDetailScreen(
     val udpOpenOrFiltered = state.portResults.count { it.state == PortState.OPEN_OR_FILTERED }
     val udpClosed = state.portResults.count { it.state == PortState.CLOSED }
     val udpTimeout = state.portResults.count { it.state == PortState.TIMEOUT }
+    val fingerprint = remember(state.device.hostname, state.device.openPorts, state.portResults) {
+        val openResults = state.portResults.filter { it.state == PortState.OPEN }
+        DeviceFingerprinter.infer(
+            hostname = state.device.hostname ?: state.device.vendor,
+            openPorts = (state.device.openPorts + openResults.map { it.port }).distinct(),
+            banners = openResults.mapNotNull { result ->
+                result.banner?.let { banner -> result.port to banner }
+            }.toMap(),
+        )
+    }
 
     DetailScaffold(
         title = stringResource(R.string.device_title),
@@ -168,6 +179,7 @@ fun DeviceDetailScreen(
             item {
                 DeviceHeaderCard(
                     state = state,
+                    fingerprint = fingerprint,
                     onCopyIp = { copyAction("ip", state.device.ip) },
                     onCopyMac = { state.device.mac?.let { copyAction("mac", it) } },
                     onCopyHostname = { state.device.hostname?.let { copyAction("hostname", it) } },
@@ -275,6 +287,7 @@ fun DeviceDetailScreen(
 @Composable
 private fun DeviceHeaderCard(
     state: DeviceDetailUiState,
+    fingerprint: String?,
     onCopyIp: () -> Unit,
     onCopyMac: () -> Unit,
     onCopyHostname: () -> Unit,
@@ -323,7 +336,8 @@ private fun DeviceHeaderCard(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = device.hostname ?: device.vendor ?: stringResource(R.string.device_unknown),
+                        text = device.hostname ?: device.vendor ?: fingerprint
+                            ?: stringResource(R.string.device_unknown),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -351,7 +365,8 @@ private fun DeviceHeaderCard(
             InfoRow(
                 icon = Icons.Filled.DevicesOther,
                 label = stringResource(R.string.device_vendor),
-                value = device.vendor ?: stringResource(R.string.scan_unknown_vendor),
+                value = device.vendor ?: fingerprint
+                    ?: stringResource(R.string.scan_unknown_vendor),
             )
             InfoRow(
                 icon = Icons.Filled.Timer,

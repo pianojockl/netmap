@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.pianojockl.netmap.R
+import org.pianojockl.netmap.domain.DeviceFingerprinter
 import org.pianojockl.netmap.domain.DiscoveredDevice
 
 @Composable
@@ -37,6 +38,11 @@ fun DeviceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val fingerprint = if (device.vendor == null) {
+        DeviceFingerprinter.infer(device.hostname, device.openPorts)
+    } else {
+        null
+    }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -103,7 +109,10 @@ fun DeviceCard(
                         )
                     }
                 }
-                val subtitle = device.hostname ?: device.vendor ?: stringResource(R.string.scan_unknown_vendor)
+                val subtitle = device.hostname
+                    ?: device.vendor
+                    ?: fingerprint
+                    ?: stringResource(R.string.scan_unknown_vendor)
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -121,6 +130,14 @@ fun DeviceCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                    if (fingerprint != null && device.hostname != null) {
+                        Text(
+                            text = stringResource(R.string.scan_fingerprint_guess, fingerprint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     device.latencyMs?.let { latency ->

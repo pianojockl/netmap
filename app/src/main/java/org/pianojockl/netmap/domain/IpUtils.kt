@@ -46,6 +46,17 @@ object IpUtils {
 
     fun isValidIpv4(input: String): Boolean = parseIpv4(input.trim()) != null
 
+    fun isPrivateIpv4(ip: String): Boolean {
+        val value = parseIpv4(ip) ?: return false
+        val first = ((value shr 24) and 0xFF).toInt()
+        val second = ((value shr 16) and 0xFF).toInt()
+        return first == 10 ||
+            (first == 172 && second in 16..31) ||
+            (first == 192 && second == 168) ||
+            (first == 169 && second == 254) ||
+            (first == 100 && second in 64..127)
+    }
+
     fun cidrFor(ip: String, prefixLength: Int): String? {
         val value = parseIpv4(ip) ?: return null
         if (prefixLength !in 0..32) return null

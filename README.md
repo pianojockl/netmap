@@ -29,10 +29,14 @@ benutzerdefinierten Netzwerk-Scans.
   HTTP/HTTPS im Browser öffnen.
 - **Geräte-Tools:** Ping-Test (5 Probes mit Min/Ø/Max und Paketverlust),
   Wake-on-LAN per Magic Packet an die MAC-Adresse, Kopieraktionen für
-  IP/MAC/Hostname.
+  IP/MAC/Hostname. Leichtes Fingerprinting (Hostname-Muster, offene Ports,
+  HTTP/SSH/TLS-Banner) liefert eine Hersteller-/Geräte-Schätzung, wenn wie
+  ab Android 10 die ARP-/MAC-Tabelle gesperrt ist.
 - **Traceroute:** Hop-für-Hop-Verfolgung per System-`ping` mit steigendem TTL
   (kein Root nötig), einstellbaren Max-Hops/Timeout, optional 3 Probes pro
-  Hop (Min/Ø-RTT), Reverse-DNS sowie Kopieren/Teilen des Ergebnisses.
+  Hop (Min/Ø-RTT), Reverse-DNS sowie Kopieren/Teilen des Ergebnisses. Bei
+  aktivem VPN weist die App darauf hin, dass RethinkDNS/WireGuard externe
+  ICMP-TTL-Antworten oft nicht durchlässt (LAN-Trace bleibt möglich).
 - **Netzwerkdienste:** mDNS-/Bonjour-Erkennung über Android NSD für gängige
   sowie dynamisch gefundene Diensttypen (`_services._dns-sd._udp`),
   dedupliziert; Host/Adresse kopieren und HTTP/HTTPS-Dienste im Browser
@@ -102,6 +106,7 @@ JVM-Unit-Tests decken ab:
 - Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
 - Socket-Bindung / keine Fehlalarme bei fehlgeschlagenem LAN-Bind (`HostProbeTest`)
 - Verifikation von Hosts und Port-Protokollen (`HostVerifierTest`)
+- Hostname-/Port-/Banner-Fingerprinting (`DeviceFingerprinterTest`)
 - UDP-Scan-Zustände und Fortschritt (`UdpScannerTest`)
 - Ping-Zusammenfassung und Ping-Ausgaben-Parsing (`PingRunnerTest`)
 - Wake-on-LAN-Magic-Packet (`WolSenderTest`)
@@ -109,7 +114,7 @@ JVM-Unit-Tests decken ab:
   `TracerouteParserTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
 
-Aktuell: 49 Tests.
+Aktuell: 53 Tests.
 
 ## Grenzen und Hinweise
 
@@ -123,6 +128,14 @@ Aktuell: 49 Tests.
   Netzen oder auf manchen Geräten werden Dienste gefiltert.
 - **OUI-Daten** decken MA-L (24-Bit-Präfixe) ab; sehr neue oder
   lokalisierte MAC-Adressen können unbekannt sein.
+- **MAC/Hersteller:** Android 10+ sperrt die ARP-/Nachbartabelle
+  (`/proc/net/arp`, Netlink/`ip neigh`) für normale Apps. Der OUI-Lookup
+  greift daher nur, wenn eine MAC bekannt ist (z. B. ältere Android-Versionen
+  oder Root). Als Ersatz ordnet NetMap Geräte heuristisch über Hostname,
+  offene Ports und HTTP/SSH/TLS-Banner ein („Vermutlich: …“).
+- **Traceroute durch VPN:** RethinkDNS/WireGuard leitet ICMP-TTL-Fehler
+  extern oft nicht weiter; LAN-Traceroutes funktionieren, externe Hops
+  bleiben dann leer/Timeout. Die App zeigt bei aktivem VPN einen Hinweis.
 - **Android 17 / lokales Netzwerk:** Ohne die Berechtigung „Geräte in der
   Nähe“ (`ACCESS_LOCAL_NETWORK`) blockiert Android lokale Verbindungen; die
   App zeigt dann eine Berechtigungskarte auf dem Scan-Bildschirm.
