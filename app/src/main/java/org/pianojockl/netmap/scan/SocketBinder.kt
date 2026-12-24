@@ -15,51 +15,16 @@ import java.net.Socket
  * back to binding the socket to the Wi-Fi/Ethernet source address, which makes
  * the kernel pick the physical network even while a local VPN is active.
  */
-class SocketBinder private constructor(
-    private val network: Network?,
-    private val localIp: String?,
-) {
-    fun bind(socket: Socket): Boolean = bindSocketInternal(socket)
-
-    fun bind(socket: DatagramSocket): Boolean = bindDatagramInternal(socket)
-
-    fun canBind(): Boolean {
-        if (network == null && localIp == null) return true
-        val tcpSocket = Socket()
-        val tcpOk = try {
-            bindSocketInternal(tcpSocket)
-        } finally {
-            runCatching { tcpSocket.close() }
-        }
-        val dgramSocket = DatagramSocket()
-        val udpOk = try {
-            bindDatagramInternal(dgramSocket)
-        } finally {
-            runCatching { dgramSocket.close() }
-        }
-        return tcpOk && udpOk
-    }
-
-    private fun bindSocketInternal(socket: Socket): Boolean {
-        val ip = localIp
-        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
-            return true
-        }
-        val net = network ?: return false
-        return runCatching { net.bindSocket(socket) }.isSuccess
-    }
-
-    private fun bindDatagramInternal(socket: DatagramSocket): Boolean {
-        val ip = localIp
-        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
-            return true
-        }
-        val net = network ?: return false
-        return runCatching { net.bindSocket(socket) }.isSuccess
-    }
+interface SocketBinder {
+    fun bind(socket: Socket): Boolean
+    fun bind(socket: DatagramSocket): Boolean
+    fun canBind(): Boolean = true
 
     companion object {
-        val DEFAULT: SocketBinder = SocketBinder(null, null)
+        val DEFAULT: SocketBinder = object : SocketBinder {
+            override fun bind(socket: Socket): Boolean = true
+            override fun bind(socket: DatagramSocket): Boolean = true
+        }
 
         fun forNetworkHandle(handle: Long?, localIp: String? = null): SocketBinder {
             val network = if (handle != null && Build.VERSION.SDK_INT >= 28) {
@@ -68,7 +33,47 @@ class SocketBinder private constructor(
                 null
             }
             if (network == null && localIp == null) return DEFAULT
-            return SocketBinder(network, localIp)
+            return NetworkSocketBinder(network, localIp)
         }
+    }
+}
+
+private class NetworkSocketBinder(
+    private val network: Network?,
+    private val localIp: String?,
+) : SocketBinder {
+    override fun bind(socket: Socket): Boolean {
+        val ip = localIp
+        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
+            return true
+        }
+        val net = network ?: return false
+        return runCatching { net.bindSocket(socket) }.isSuccess
+    }
+
+    override fun bind(socket: DatagramSocket): Boolean {
+        val ip = localIp
+        if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
+            return true
+        }
+        val net = network ?: return false
+        return runCatching { net.bindSocket(socket) }.isSuccess
+    }
+
+    override fun canBind(): Boolean {
+        if (network == null && localIp == null) return true
+        val tcpSocket = Socket()
+        val tcpOk = try {
+            bind(tcpSocket)
+        } finally {
+            runCatching { tcpSocket.close() }
+        }
+        val dgramSocket = DatagramSocket()
+        val udpOk = try {
+            bind(dgramSocket)
+        } finally {
+            runCatching { dgramSocket.close() }
+        }
+        return tcpOk && udpOk
     }
 }
