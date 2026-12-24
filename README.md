@@ -86,6 +86,11 @@ JVM-Unit-Tests decken ab:
 - **OUI-Daten** decken MA-L (24-Bit-Präfixe) ab; sehr neue oder
   lokalisierte MAC-Adressen können unbekannt sein.
 
+## Roadmap
+
+Geplante Arbeitspakete für die Weiterentwicklung stehen in
+[`ROADMAP.md`](ROADMAP.md).
+
 ## Datenquellen und Danksagung
 
 - Herstellerdaten: IEEE OUI Registry (MA-L), <https://standards-oui.ieee.org/>
