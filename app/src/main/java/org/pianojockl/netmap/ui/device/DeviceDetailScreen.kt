@@ -160,6 +160,11 @@ fun DeviceDetailScreen(
                     LocalNetworkPermissionCard(state = permissionState)
                 }
             }
+            if (state.networkBlocked) {
+                item {
+                    ErrorCard(message = stringResource(R.string.vpn_scan_blocked))
+                }
+            }
             item {
                 DeviceHeaderCard(
                     state = state,

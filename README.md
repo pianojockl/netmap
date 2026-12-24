@@ -128,9 +128,11 @@ Aktuell: 45 Tests.
 - **VPN:** NetMap wählt bevorzugt die dahinterliegende WLAN-/Ethernet-
   Schnittstelle statt eines VPN-Tunnels (und ignoriert die Dummy-Gateway-
   Adresse `0.0.0.0`). Scan-Sockets werden direkt an diese LAN-Schnittstelle
-  gebunden, damit VPN-/Tun2Socks-Interception keine falschen „offenen Ports“
-  auf allen Adressen erzeugt. Ist nur eine VPN-Schnittstelle vorhanden,
-  erscheint ein Hinweis.
+  gebunden (mit Quell-IP-Fallback), damit VPN-/Tun2Socks-Interception keine
+  falschen „offenen Ports“ auf allen Adressen erzeugt. Blockiert ein VPN
+  (z. B. AdGuard) den direkten LAN-Zugriff komplett, zeigt NetMap einen
+  klaren Hinweis: VPN für NetMap deaktivieren oder NetMap vom VPN ausnehmen.
+  Ist nur eine VPN-Schnittstelle vorhanden, erscheint ein Hinweis.
 
 ## Roadmap
 

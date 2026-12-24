@@ -35,6 +35,8 @@ import org.pianojockl.netmap.scan.WolSender
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 
+class LocalNetworkBlockedException : Exception("Local network blocked by VPN")
+
 class NetRepository(
     context: Context,
     private val historyDao: HistoryDao,
@@ -70,11 +72,14 @@ class NetRepository(
             is TargetParseResult.Failure -> throw IllegalArgumentException("Invalid target: ${result.error}")
         }
         val snapshot = networkInfoProvider.snapshot()
-        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle)
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
+        val lanBinding = binder.canBind()
+        if (!lanBinding && snapshot.vpnActive) throw LocalNetworkBlockedException()
+        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
         val discovery = HostDiscovery(
             vendorDatabaseProvider = vendorDatabaseProvider,
             probe = DefaultHostProbe(
-                socketBinder = binder,
+                socketBinder = effectiveBinder,
                 useIcmp = !snapshot.vpnActive,
             ),
         )
@@ -140,11 +145,15 @@ class NetRepository(
         onProgress: (Int, Int) -> Unit,
         onResult: (OpenPort) -> Unit,
     ): List<OpenPort> {
-        val binder = SocketBinder.forNetworkHandle(networkInfoProvider.snapshot().networkHandle)
+        val snapshot = networkInfoProvider.snapshot()
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
+        val lanBinding = binder.canBind()
+        if (!lanBinding && snapshot.vpnActive) throw LocalNetworkBlockedException()
+        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
         val results = when (protocol) {
-            PortProtocol.TCP -> PortScanner(socketBinder = binder)
+            PortProtocol.TCP -> PortScanner(socketBinder = effectiveBinder)
                 .scan(ip, ports, onProgress, onResult)
-            PortProtocol.UDP -> UdpScanner(probe = DefaultUdpProbe(socketBinder = binder))
+            PortProtocol.UDP -> UdpScanner(probe = DefaultUdpProbe(socketBinder = effectiveBinder))
                 .scan(ip, ports, onProgress, onResult)
         }
         cachedDevices[ip]?.let { device ->
@@ -165,16 +174,23 @@ class NetRepository(
         onProgress: (PingSummary) -> Unit,
     ): PingSummary {
         val snapshot = networkInfoProvider.snapshot()
-        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle)
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
+        val lanBinding = binder.canBind()
+        if (!lanBinding && snapshot.vpnActive) throw LocalNetworkBlockedException()
+        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
         return PingRunner(
-            socketBinder = binder,
+            socketBinder = effectiveBinder,
             useSystemPing = !snapshot.vpnActive,
         ).ping(host, onProgress)
     }
 
     suspend fun wakeOnLan(mac: String): Result<Unit> {
-        val binder = SocketBinder.forNetworkHandle(networkInfoProvider.snapshot().networkHandle)
-        return WolSender(socketBinder = binder).send(mac)
+        val snapshot = networkInfoProvider.snapshot()
+        val binder = SocketBinder.forNetworkHandle(snapshot.networkHandle, snapshot.localIp)
+        val lanBinding = binder.canBind()
+        if (!lanBinding && snapshot.vpnActive) return Result.failure(LocalNetworkBlockedException())
+        val effectiveBinder = if (lanBinding) binder else SocketBinder.DEFAULT
+        return WolSender(socketBinder = effectiveBinder).send(mac)
     }
 
     suspend fun traceroute(

@@ -124,6 +124,11 @@ fun ScanScreen(
                     onStop = viewModel::cancelScan,
                 )
             }
+            if (state.networkBlocked) {
+                item {
+                    ErrorCard(message = stringResource(R.string.vpn_scan_blocked))
+                }
+            }
             state.error?.let { message ->
                 item {
                     ErrorCard(message = stringResource(R.string.scan_error, message))
