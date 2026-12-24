@@ -15,6 +15,7 @@ class PortScanner(
     private val timeoutMs: Int = 350,
     private val bannerTimeoutMs: Int = 300,
     private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
+    private val portVerifier: ((InetAddress, Int) -> Boolean)? = null,
 ) {
     suspend fun scan(
         ip: String,
@@ -48,6 +49,7 @@ class PortScanner(
             runCatching { socket.close() }
         }
         if (!connected) return null
+        if (portVerifier != null && !portVerifier(address, port)) return null
         return OpenPort(
             port = port,
             service = PortSpec.serviceName(port),

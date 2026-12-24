@@ -18,7 +18,9 @@ import java.net.Socket
 interface SocketBinder {
     fun bind(socket: Socket): Boolean
     fun bind(socket: DatagramSocket): Boolean
-    fun canBind(): Boolean = true
+    fun canBindTcp(): Boolean = true
+    fun canBindUdp(): Boolean = true
+    fun canBind(): Boolean = canBindTcp() && canBindUdp()
 
     companion object {
         val DEFAULT: SocketBinder = object : SocketBinder {
@@ -60,20 +62,23 @@ private class NetworkSocketBinder(
         return runCatching { net.bindSocket(socket) }.isSuccess
     }
 
-    override fun canBind(): Boolean {
+    override fun canBindTcp(): Boolean {
         if (network == null && localIp == null) return true
-        val tcpSocket = Socket()
-        val tcpOk = try {
-            bind(tcpSocket)
+        val socket = Socket()
+        return try {
+            bind(socket)
         } finally {
-            runCatching { tcpSocket.close() }
+            runCatching { socket.close() }
         }
-        val dgramSocket = DatagramSocket()
-        val udpOk = try {
-            bind(dgramSocket)
+    }
+
+    override fun canBindUdp(): Boolean {
+        if (network == null && localIp == null) return true
+        val socket = DatagramSocket(null)
+        return try {
+            bind(socket)
         } finally {
-            runCatching { dgramSocket.close() }
+            runCatching { socket.close() }
         }
-        return tcpOk && udpOk
     }
 }

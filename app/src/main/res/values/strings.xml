@@ -197,5 +197,5 @@
     <string name="permission_open_settings">Open app settings</string>
     <string name="network_vpn_hint">Only a VPN interface is active. For scanning your LAN, connect to Wi-Fi/Ethernet or disconnect the VPN.</string>
     <string name="network_vpn_bypass_hint">VPN active – local scans bind directly to Wi-Fi/Ethernet to bypass the VPN tunnel.</string>
-    <string name="vpn_scan_blocked">A VPN (e.g. AdGuard) is active and blocks direct LAN access. Disable the VPN for NetMap or allow NetMap to bypass the VPN, then try again.</string>
+    <string name="vpn_scan_blocked">A VPN (e.g. RethinkDNS/AdGuard) is active and blocks direct LAN access; no devices could be verified. Allow NetMap to bypass the VPN / use local connections or disable the VPN briefly, then try again.</string>
 </resources>

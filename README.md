@@ -101,6 +101,7 @@ JVM-Unit-Tests decken ab:
 - ARP-Tabellen-Parsing (`/proc/net/arp` und `ip neigh`, `ArpTableTest`)
 - Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
 - Socket-Bindung / keine Fehlalarme bei fehlgeschlagenem LAN-Bind (`HostProbeTest`)
+- Verifikation von Hosts und Port-Protokollen (`HostVerifierTest`)
 - UDP-Scan-Zustände und Fortschritt (`UdpScannerTest`)
 - Ping-Zusammenfassung und Ping-Ausgaben-Parsing (`PingRunnerTest`)
 - Wake-on-LAN-Magic-Packet (`WolSenderTest`)
@@ -108,7 +109,7 @@ JVM-Unit-Tests decken ab:
   `TracerouteParserTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
 
-Aktuell: 45 Tests.
+Aktuell: 49 Tests.
 
 ## Grenzen und Hinweise
 
@@ -128,11 +129,13 @@ Aktuell: 45 Tests.
 - **VPN:** NetMap wählt bevorzugt die dahinterliegende WLAN-/Ethernet-
   Schnittstelle statt eines VPN-Tunnels (und ignoriert die Dummy-Gateway-
   Adresse `0.0.0.0`). Scan-Sockets werden direkt an diese LAN-Schnittstelle
-  gebunden (mit Quell-IP-Fallback), damit VPN-/Tun2Socks-Interception keine
-  falschen „offenen Ports“ auf allen Adressen erzeugt. Blockiert ein VPN
-  (z. B. AdGuard) den direkten LAN-Zugriff komplett, zeigt NetMap einen
-  klaren Hinweis: VPN für NetMap deaktivieren oder NetMap vom VPN ausnehmen.
-  Ist nur eine VPN-Schnittstelle vorhanden, erscheint ein Hinweis.
+  gebunden (Quell-IP- oder `Network.bindSocket`), damit VPN-/Tun2Socks-
+  Interception keine falschen „offenen Ports“ auf allen Adressen erzeugt.
+  Ist das nicht möglich, verifiziert NetMap Hosts und Ports zusätzlich über
+  System-ICMP, ARP/MAC und echte Protokollantworten (HTTP/SSH/TLS) und
+  verwirft unbestätigte VPN-Fakes. Bleibt nichts übrig, erscheint ein
+  klarer Hinweis zu VPN/RethinkDNS. Ist nur eine VPN-Schnittstelle vorhanden,
+  erscheint ein Hinweis.
 
 ## Roadmap
 

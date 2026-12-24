@@ -29,7 +29,7 @@ class DefaultUdpProbe(
 ) : UdpProbe {
     override fun probe(address: InetAddress, port: Int, timeoutMs: Int): UdpProbeOutcome {
         return try {
-            DatagramSocket().use { socket ->
+            DatagramSocket(null).use { socket ->
                 if (!socketBinder.bind(socket)) {
                     UdpProbeOutcome.Failed
                 } else {

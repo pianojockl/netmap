@@ -197,5 +197,5 @@
     <string name="permission_open_settings">App-Einstellungen öffnen</string>
     <string name="network_vpn_hint">Es ist nur eine VPN-Schnittstelle aktiv. Für den Scan deines lokalen Netzes bitte WLAN/Ethernet verbinden oder das VPN trennen.</string>
     <string name="network_vpn_bypass_hint">VPN aktiv – lokale Scans werden direkt an WLAN/Ethernet gebunden, um den VPN-Tunnel zu umgehen.</string>
-    <string name="vpn_scan_blocked">Ein VPN (z. B. AdGuard) ist aktiv und blockiert den direkten Zugriff aufs lokale Netz. Deaktiviere das VPN für NetMap bzw. erlaube NetMap das Umgehen des VPN und versuche es erneut.</string>
+    <string name="vpn_scan_blocked">Ein VPN (z. B. RethinkDNS/AdGuard) ist aktiv und blockiert den direkten LAN-Zugriff; es konnten keine Geräte verifiziert werden. Erlaube NetMap das Umgehen des VPN bzw. lokale Verbindungen oder deaktiviere das VPN kurz und versuche es erneut.</string>
 </resources>

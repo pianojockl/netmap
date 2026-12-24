@@ -5,11 +5,11 @@ Arbeitspakete und die Abnahmekriterien für die Weiterentwicklung von NetMap.
 Die Reihenfolge ist als Empfehlung gedacht: erst Stabilität und Testbarkeit,
 dann neue Scan-Funktionen, danach Verlauf/Gerätegedächtnis und UI-Feinschliff.
 
-**Aktueller Stand:** Version `0.3.3` (`versionCode = 6`), **M1 + M2 umgesetzt**
+**Aktueller Stand:** Version `0.3.4` (`versionCode = 7`), **M1 + M2 umgesetzt**
 (inkl. Android-17-Berechtigung `ACCESS_LOCAL_NETWORK`, LAN-Socket-Bindung
 gegen VPN-/Tun2Socks-Fehlalarme und besserer Netzwerkauswahl).
 Der Build (`assembleRelease testDebugUnitTest lintDebug`) ist auf GitHub Actions
-grün; es gibt 45 reine JVM-Unit-Tests. Jeder Build auf `main` aktualisiert das
+grün; es gibt 49 reine JVM-Unit-Tests. Jeder Build auf `main` aktualisiert das
 Rolling Release `latest` mit einem minifizierten APK.
 
 ---
