@@ -45,7 +45,8 @@ class SocketBinder private constructor(
         if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
             return true
         }
-        return network != null && runCatching { network.bindSocket(socket) }.isSuccess
+        val net = network ?: return false
+        return runCatching { net.bindSocket(socket) }.isSuccess
     }
 
     private fun bindDatagramInternal(socket: DatagramSocket): Boolean {
@@ -53,7 +54,8 @@ class SocketBinder private constructor(
         if (ip != null && runCatching { socket.bind(InetSocketAddress(ip, 0)) }.isSuccess) {
             return true
         }
-        return network != null && runCatching { network.bindSocket(socket) }.isSuccess
+        val net = network ?: return false
+        return runCatching { net.bindSocket(socket) }.isSuccess
     }
 
     companion object {
