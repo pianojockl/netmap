@@ -172,7 +172,7 @@
     <string name="device_ping_error">Ping failed: %1$s</string>
     <string name="device_ping_waiting">–</string>
     <string name="device_wol_title">Wake-on-LAN</string>
-    <string name="device_wol_hint">Sends a magic packet to the device's MAC address. Works only in the local network and if the device supports WoL.</string>
+    <string name="device_wol_hint">Sends a magic packet to the device MAC address. Works only in the local network and if the device supports WoL.</string>
     <string name="device_wol_button">Send magic packet</string>
     <string name="device_wol_sending">Sending magic packet…</string>
     <string name="device_wol_success">Magic packet sent</string>
