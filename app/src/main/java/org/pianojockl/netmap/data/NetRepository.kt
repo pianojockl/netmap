@@ -15,14 +15,20 @@ import org.pianojockl.netmap.domain.IpUtils
 import org.pianojockl.netmap.domain.NetworkInfoProvider
 import org.pianojockl.netmap.domain.NetworkSnapshot
 import org.pianojockl.netmap.domain.OpenPort
+import org.pianojockl.netmap.domain.PingSummary
+import org.pianojockl.netmap.domain.PortProtocol
+import org.pianojockl.netmap.domain.PortState
 import org.pianojockl.netmap.domain.ScanProgress
 import org.pianojockl.netmap.domain.ScanResult
 import org.pianojockl.netmap.domain.TargetParseResult
 import org.pianojockl.netmap.domain.TracerouteHop
 import org.pianojockl.netmap.scan.HostDiscovery
 import org.pianojockl.netmap.scan.NsdScanner
+import org.pianojockl.netmap.scan.PingRunner
 import org.pianojockl.netmap.scan.PortScanner
 import org.pianojockl.netmap.scan.TracerouteRunner
+import org.pianojockl.netmap.scan.UdpScanner
+import org.pianojockl.netmap.scan.WolSender
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 
@@ -35,6 +41,9 @@ class NetRepository(
     private val networkInfoProvider = NetworkInfoProvider(appContext)
     private val hostDiscovery = HostDiscovery(vendorDatabaseProvider)
     private val portScanner = PortScanner()
+    private val udpScanner = UdpScanner()
+    private val pingRunner = PingRunner()
+    private val wolSender = WolSender()
     private val tracerouteRunner = TracerouteRunner()
     private val nsdScanner = NsdScanner(appContext)
     private val cachedDevices = ConcurrentHashMap<String, DiscoveredDevice>()
@@ -121,20 +130,47 @@ class NetRepository(
     suspend fun scanPorts(
         ip: String,
         ports: List<Int>,
+        protocol: PortProtocol = PortProtocol.TCP,
         onProgress: (Int, Int) -> Unit,
-        onOpenPort: (OpenPort) -> Unit,
+        onResult: (OpenPort) -> Unit,
     ): List<OpenPort> {
-        val open = portScanner.scan(ip, ports, onProgress, onOpenPort)
-        cachedDevices[ip]?.let { device ->
-            cachedDevices[ip] = device.copy(openPorts = open.map { it.port })
+        val results = when (protocol) {
+            PortProtocol.TCP -> portScanner.scan(ip, ports, onProgress, onResult)
+            PortProtocol.UDP -> udpScanner.scan(ip, ports, onProgress, onResult)
         }
-        return open
+        cachedDevices[ip]?.let { device ->
+            val openPorts = if (protocol == PortProtocol.TCP) {
+                results.filter { it.state == PortState.OPEN }.map { it.port }
+            } else {
+                (device.openPorts + results.filter { it.state == PortState.OPEN }.map { it.port })
+                    .distinct()
+                    .sorted()
+            }
+            cachedDevices[ip] = device.copy(openPorts = openPorts)
+        }
+        return results
     }
+
+    suspend fun ping(
+        host: String,
+        onProgress: (PingSummary) -> Unit,
+    ): PingSummary = pingRunner.ping(host, onProgress)
+
+    suspend fun wakeOnLan(mac: String): Result<Unit> = wolSender.send(mac)
 
     suspend fun traceroute(
         target: String,
+        maxHops: Int = 30,
+        timeoutSeconds: Int = 1,
+        probesPerHop: Int = 1,
         onHop: (TracerouteHop) -> Unit,
-    ): List<TracerouteHop> = tracerouteRunner.trace(target, onHop)
+    ): List<TracerouteHop> = tracerouteRunner.trace(
+        target = target,
+        maxHops = maxHops,
+        timeoutSeconds = timeoutSeconds,
+        probesPerHop = probesPerHop,
+        onHop = onHop,
+    )
 
     fun discoverServices(): Flow<DiscoveredService> = nsdScanner.discover()
 

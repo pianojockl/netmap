@@ -1,5 +1,7 @@
 package org.pianojockl.netmap.ui.tools
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,17 +15,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,9 +39,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,12 +53,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.pianojockl.netmap.R
 import org.pianojockl.netmap.data.NetRepository
+import org.pianojockl.netmap.domain.TracerouteFormatter
 import org.pianojockl.netmap.domain.TracerouteHop
 import org.pianojockl.netmap.ui.components.DetailScaffold
 import org.pianojockl.netmap.ui.components.EmptyState
 import org.pianojockl.netmap.ui.components.ErrorCard
 import org.pianojockl.netmap.ui.components.SectionTitle
+import org.pianojockl.netmap.ui.components.copyToClipboard
 
+private val MAX_HOPS_OPTIONS = listOf(15, 30, 64)
+private val TIMEOUT_OPTIONS = listOf(1, 2, 3)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TracerouteScreen(
     repository: NetRepository,
@@ -60,6 +75,12 @@ fun TracerouteScreen(
     ),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val copiedMessage = stringResource(R.string.traceroute_result_copied)
+    val shareTitle = stringResource(R.string.traceroute_share_title)
+    val resultText = remember(state.target, state.hops) {
+        TracerouteFormatter.format(state.target.trim(), state.hops)
+    }
 
     DetailScaffold(
         title = stringResource(R.string.traceroute_title),
@@ -80,7 +101,7 @@ fun TracerouteScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         OutlinedTextField(
                             value = state.target,
@@ -106,6 +127,42 @@ fun TracerouteScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Text(
+                            text = stringResource(R.string.traceroute_max_hops),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(MAX_HOPS_OPTIONS) { hops ->
+                                FilterChip(
+                                    selected = state.maxHops == hops,
+                                    onClick = { viewModel.onMaxHopsChange(hops) },
+                                    enabled = !state.running,
+                                    label = { Text(hops.toString()) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.traceroute_timeout),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(TIMEOUT_OPTIONS) { seconds ->
+                                FilterChip(
+                                    selected = state.timeoutSeconds == seconds,
+                                    onClick = { viewModel.onTimeoutChange(seconds) },
+                                    enabled = !state.running,
+                                    label = { Text(stringResource(R.string.traceroute_timeout_value, seconds)) },
+                                )
+                            }
+                        }
+                        FilterChip(
+                            selected = state.accurate,
+                            onClick = { viewModel.onAccurateChange(!state.accurate) },
+                            enabled = !state.running,
+                            label = { Text(stringResource(R.string.traceroute_accurate)) },
+                        )
                         if (state.running) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(
@@ -158,6 +215,46 @@ fun TracerouteScreen(
                         title = stringResource(R.string.traceroute_hops_title, state.hops.size),
                     )
                 }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                copyToClipboard(context, "traceroute", resultText)
+                                Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(stringResource(R.string.traceroute_copy_result))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, shareTitle)
+                                        putExtra(Intent.EXTRA_TEXT, resultText)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, shareTitle))
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(stringResource(R.string.traceroute_share_result))
+                        }
+                    }
+                }
                 items(state.hops, key = { it.ttl }) { hop ->
                     HopRow(hop)
                 }
@@ -184,6 +281,14 @@ fun TracerouteScreen(
 
 @Composable
 private fun HopRow(hop: TracerouteHop) {
+    val minLatency = hop.minLatencyMs
+    val avgLatency = hop.avgLatencyMs
+    val latencyLabel = when {
+        minLatency == null -> null
+        hop.latenciesMs.size > 1 && avgLatency != null ->
+            stringResource(R.string.traceroute_latency_multi, minLatency, avgLatency)
+        else -> stringResource(R.string.scan_latency, minLatency)
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -242,9 +347,9 @@ private fun HopRow(hop: TracerouteHop) {
                     )
                 }
             }
-            hop.latencyMs?.let { latency ->
+            latencyLabel?.let { label ->
                 Text(
-                    text = stringResource(R.string.scan_latency, latency),
+                    text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

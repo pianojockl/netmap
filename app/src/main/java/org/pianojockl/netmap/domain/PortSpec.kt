@@ -5,6 +5,8 @@ enum class PortPreset {
     TOP_100,
     WEB,
     COMMON,
+    PORT_1_1024,
+    FULL,
     CUSTOM,
 }
 
@@ -12,12 +14,14 @@ enum class PortListError {
     EMPTY,
     INVALID,
     TOO_MANY,
+    UDP_TOO_MANY,
 }
 
 class PortListException(val reason: PortListError) : IllegalArgumentException(reason.name)
 
 object PortSpec {
     const val MAX_PORTS = 2048
+    const val UDP_MAX_PORTS = 1024
 
     val TOP_20 = listOf(
         22, 21, 23, 25, 53, 80, 110, 111, 135, 139,
@@ -72,6 +76,15 @@ object PortSpec {
 
     fun serviceName(port: Int): String = services[port] ?: "unknown"
 
+    fun browserUrl(host: String, port: Int, protocol: PortProtocol = PortProtocol.TCP): String? {
+        if (protocol != PortProtocol.TCP) return null
+        return when (port) {
+            443, 8443 -> "https://$host:$port"
+            80, 8000, 8008, 8080, 8081, 8086, 8888, 9000 -> "http://$host:$port"
+            else -> null
+        }
+    }
+
     fun portsForPreset(preset: PortPreset, customInput: String = ""): Result<List<Int>> =
         runCatching {
             when (preset) {
@@ -79,6 +92,8 @@ object PortSpec {
                 PortPreset.TOP_100 -> TOP_100
                 PortPreset.WEB -> WEB
                 PortPreset.COMMON -> COMMON
+                PortPreset.PORT_1_1024 -> (1..1024).toList()
+                PortPreset.FULL -> (1..65535).toList()
                 PortPreset.CUSTOM -> parsePorts(customInput)
             }
         }

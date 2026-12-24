@@ -1,19 +1,14 @@
 package org.pianojockl.netmap.scan
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import org.pianojockl.netmap.domain.OpenPort
+import org.pianojockl.netmap.domain.PortProtocol
 import org.pianojockl.netmap.domain.PortSpec
+import org.pianojockl.netmap.domain.PortState
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Collections
-import java.util.concurrent.atomic.AtomicInteger
 
 class PortScanner(
     private val concurrency: Int = 64,
@@ -25,41 +20,34 @@ class PortScanner(
         ports: List<Int>,
         onProgress: (scanned: Int, total: Int) -> Unit = { _, _ -> },
         onOpenPort: (OpenPort) -> Unit = {},
-    ): List<OpenPort> = coroutineScope {
+    ): List<OpenPort> = withContext(Dispatchers.IO) {
         val address = InetAddress.getByName(ip)
-        val semaphore = Semaphore(concurrency)
-        val scanned = AtomicInteger(0)
-        val total = ports.size
-        val open = Collections.synchronizedList(mutableListOf<OpenPort>())
+        scanPortsConcurrently(
+            ports = ports,
+            concurrency = concurrency,
+            onProgress = onProgress,
+            worker = { port -> probeTcp(address, port) },
+            onResult = onOpenPort,
+        ).sortedBy { it.port }
+    }
 
-        val jobs = ports.map { port ->
-            async(Dispatchers.IO) {
-                semaphore.withPermit {
-                    val start = System.nanoTime()
-                    val isOpen = runCatching {
-                        Socket().use { socket ->
-                            socket.connect(InetSocketAddress(address, port), timeoutMs)
-                            true
-                        }
-                    }.getOrDefault(false)
-                    ensureActive()
-                    val done = scanned.incrementAndGet()
-                    if (isOpen) {
-                        val result = OpenPort(
-                            port = port,
-                            service = PortSpec.serviceName(port),
-                            banner = grabBanner(address, port),
-                            latencyMs = elapsedMs(start),
-                        )
-                        open.add(result)
-                        onOpenPort(result)
-                    }
-                    onProgress(done, total)
-                }
+    private fun probeTcp(address: InetAddress, port: Int): OpenPort? {
+        val start = System.nanoTime()
+        val isOpen = runCatching {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(address, port), timeoutMs)
+                true
             }
-        }
-        jobs.awaitAll()
-        open.sortedBy { it.port }
+        }.getOrDefault(false)
+        if (!isOpen) return null
+        return OpenPort(
+            port = port,
+            service = PortSpec.serviceName(port),
+            banner = grabBanner(address, port),
+            latencyMs = elapsedMs(start),
+            protocol = PortProtocol.TCP,
+            state = PortState.OPEN,
+        )
     }
 
     private fun grabBanner(address: InetAddress, port: Int): String? {
@@ -69,13 +57,29 @@ class PortScanner(
                 socket.connect(InetSocketAddress(address, port), timeoutMs)
                 socket.soTimeout = bannerTimeoutMs
                 if (port in HTTP_PORTS) {
-                    val request = "HEAD / HTTP/1.0\r\nHost: ${address.hostAddress}\r\n\r\n"
+                    val request = "HEAD / HTTP/1.0\r\nHost: ${address.hostAddress}\r\nUser-Agent: NetMap\r\n\r\n"
                     socket.getOutputStream().write(request.toByteArray(Charsets.ISO_8859_1))
                     socket.getOutputStream().flush()
                 }
                 val reader = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                val line = reader.readLine()?.trim()
-                line?.takeIf { it.isNotEmpty() }?.take(140)
+                val first = reader.readLine()?.trim()
+                if (first.isNullOrEmpty()) return@use null
+                if (port in HTTP_PORTS) {
+                    val serverHeader = generateSequence {
+                        runCatching { reader.readLine() }.getOrNull()
+                    }
+                        .take(20)
+                        .takeWhile { it.isNotBlank() }
+                        .firstOrNull { it.startsWith("Server:", ignoreCase = true) }
+                        ?.trim()
+                    if (serverHeader != null) {
+                        "${first.take(100)} · ${serverHeader.take(80)}"
+                    } else {
+                        first.take(140)
+                    }
+                } else {
+                    first.take(140)
+                }
             }
         }.getOrNull()
     }
@@ -85,6 +89,6 @@ class PortScanner(
 
     companion object {
         private val NO_BANNER_PORTS = setOf(443, 8443, 465, 993, 995, 636)
-        private val HTTP_PORTS = setOf(80, 8000, 8008, 8080, 8081, 8888, 9000)
+        private val HTTP_PORTS = setOf(80, 8000, 8008, 8080, 8081, 8086, 8888, 9000)
     }
 }

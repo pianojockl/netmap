@@ -10,7 +10,7 @@ object TracerouteParser {
 
         val bytesMatch = bytesFromRegex.find(output)
         if (bytesMatch != null) {
-            val ip = bytesMatch.groupValues[1].trimEnd(':', ',')
+            val ip = bytesMatch.groupValues[1].removeSuffix(":").trimEnd(',')
             val reached = targetIp == null || ip == targetIp
             return PingProbeResult(
                 hop = TracerouteHop(ttl, ip, null, latency, timedOut = false),
@@ -20,7 +20,7 @@ object TracerouteParser {
 
         val fromMatch = fromRegex.find(output)
         if (fromMatch != null) {
-            val ip = fromMatch.groupValues[1].trimEnd(':', ',')
+            val ip = fromMatch.groupValues[1].removeSuffix(":").trimEnd(',')
             return PingProbeResult(
                 hop = TracerouteHop(ttl, ip, null, latency, timedOut = false),
                 reached = false,

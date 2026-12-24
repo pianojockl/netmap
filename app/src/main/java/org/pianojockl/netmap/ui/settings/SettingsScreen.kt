@@ -195,6 +195,8 @@ private fun presetLabel(preset: PortPreset): String = stringResource(
         PortPreset.TOP_100 -> R.string.device_preset_top100
         PortPreset.WEB -> R.string.device_preset_web
         PortPreset.COMMON -> R.string.device_preset_common
+        PortPreset.PORT_1_1024 -> R.string.device_preset_1k
+        PortPreset.FULL -> R.string.device_preset_full
         PortPreset.CUSTOM -> R.string.device_preset_custom
     },
 )

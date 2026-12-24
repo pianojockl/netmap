@@ -19,14 +19,24 @@ benutzerdefinierten Netzwerk-Scans.
 - **Geräte-Details:** Hostname (Reverse-DNS), MAC-Adresse, Hersteller über
   eine gebündelte IEEE-OUI-Datenbank (`oui.tsv`, MA-L), Latenz und bereits
   erkannte offene Ports.
-- **TCP-Port-Scan:** Voreinstellungen (Top 20, Top 100, Web, Häufig) oder
-  eigene Portliste inkl. Bereichen (`22,80,443,8000-8100`), paralleler Scan
-  mit Service-Namen und optionalem Banner-Grab (HTTP/SSH u. a.).
+- **Port-Scan (TCP + UDP best effort):** Voreinstellungen (Top 20, Top 100,
+  Web, Häufig, 1–1024, Alle 1–65535) oder eigene Portliste inkl. Bereichen
+  (`22,80,443,8000-8100`), paralleler Worker-Pool mit Service-Namen,
+  Fortschritt/Dauer/Rate und optionalem Banner-Grab (HTTP-Status/Server,
+  SSH u. a.). UDP zeigt offene Ports sowie eine Best-Effort-Zusammenfassung
+  (offen/gefiltert/geschlossen/unklar) und ist auf 1024 Ports begrenzt.
+- **Port-Aktionen:** Offene Ports antippen → Port/Host kopieren, bei
+  HTTP/HTTPS im Browser öffnen.
+- **Geräte-Tools:** Ping-Test (5 Probes mit Min/Ø/Max und Paketverlust),
+  Wake-on-LAN per Magic Packet an die MAC-Adresse, Kopieraktionen für
+  IP/MAC/Hostname.
 - **Traceroute:** Hop-für-Hop-Verfolgung per System-`ping` mit steigendem TTL
-  (kein Root nötig), inkl. Reverse-DNS und Latenz.
+  (kein Root nötig), einstellbaren Max-Hops/Timeout, optional 3 Probes pro
+  Hop (Min/Ø-RTT), Reverse-DNS sowie Kopieren/Teilen des Ergebnisses.
 - **Netzwerkdienste:** mDNS-/Bonjour-Erkennung über Android NSD für gängige
-  Diensttypen (`_http._tcp`, `_ssh._tcp`, `_airplay._tcp`, `_googlecast._tcp`,
-  `_ipp._tcp` usw.).
+  sowie dynamisch gefundene Diensttypen (`_services._dns-sd._udp`),
+  dedupliziert; Host/Adresse kopieren und HTTP/HTTPS-Dienste im Browser
+  öffnen.
 - **Scan-Verlauf:** abgeschlossene Scans werden lokal in Room gespeichert,
   können angesehen, einzeln gelöscht oder komplett geleert werden.
 - **Design:** Catppuccin-inspiriertes Hell-/Dunkel-Design (System, Hell,
@@ -53,19 +63,19 @@ Nach jedem grünen Build auf `main` wird ein minifizierter Release-Build
 
 - Signiert mit dem CI-Debug-Keystore, damit Test-APKs über bestehende
   Installationen aktualisieren.
-- Debug-APK und `mapping.txt.gz` liegen ebenfalls im Release.
+- Versioniertes APK und `mapping.txt.gz` liegen ebenfalls im Release.
 - Installation: Datei aufs Gerät kopieren und öffnen, oder
   `adb install -r netmap.apk`.
 
 ## Bauen und Installieren
 
 Da auf FreeBSD kein Android-SDK installiert ist, laufen Builds, Tests und Lint
-über GitHub Actions (`assembleDebug assembleRelease testDebugUnitTest lintDebug`).
+über GitHub Actions (`assembleRelease testDebugUnitTest lintDebug`).
 
-- Jeder Build auf `main` erzeugt das Workflow-Artefakt `netmap-apk` und
-  aktualisiert das Rolling Release `latest`.
-- Tags (`v*`) erzeugen ein versioniertes GitHub-Release mit Release-APK,
-  Debug-APK und Mapping.
+- Jeder Build auf `main` erzeugt das Workflow-Artefakt `netmap-apk` mit
+  versioniertem APK, `netmap.apk` und `mapping.txt.gz` und aktualisiert das
+  Rolling Release `latest`.
+- Tags (`v*`) erzeugen ein versioniertes GitHub-Release mit denselben Assets.
 
 Lokal auf einem Rechner mit Android-SDK:
 
@@ -85,9 +95,14 @@ JVM-Unit-Tests decken ab:
 - Traceroute-Ausgaben des System-Pings (`TracerouteParserTest`)
 - ARP-Tabellen-Parsing (`/proc/net/arp` und `ip neigh`, `ArpTableTest`)
 - Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
+- UDP-Scan-Zustände und Fortschritt (`UdpScannerTest`)
+- Ping-Zusammenfassung und Ping-Ausgaben-Parsing (`PingRunnerTest`)
+- Wake-on-LAN-Magic-Packet (`WolSenderTest`)
+- Traceroute-Formatierung und weitere Ping-Varianten (`TracerouteFormatterTest`,
+  `TracerouteParserTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
 
-Aktuell: 30 Tests.
+Aktuell: 44 Tests.
 
 ## Grenzen und Hinweise
 
@@ -95,8 +110,8 @@ Aktuell: 30 Tests.
   ICMP, dann erscheinen Timeouts. Root wird nicht benötigt.
 - **Host-Erkennung** ist heuristisch: Firewalls können Geräte verstecken,
   ARP-Einträge können kurzzeitig veraltet sein.
-- **UDP-Scans** sind nicht enthalten; der Port-Scan arbeitet mit
-  TCP-Verbindungen.
+- **UDP-**Scans sind ohne Root nur „best effort“: Timeouts bedeuten offen
+  oder gefiltert, ICMP-Fehler werden nicht auf allen Geräten gemeldet.
 - **mDNS** hängt vom Android-NSD-Dienst und Multicast im WLAN ab; in manchen
   Netzen oder auf manchen Geräten werden Dienste gefiltert.
 - **OUI-Daten** decken MA-L (24-Bit-Präfixe) ab; sehr neue oder

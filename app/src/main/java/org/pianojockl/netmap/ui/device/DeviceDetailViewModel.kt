@@ -13,23 +13,34 @@ import kotlinx.coroutines.launch
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.OpenPort
+import org.pianojockl.netmap.domain.PingSummary
 import org.pianojockl.netmap.domain.PortListError
 import org.pianojockl.netmap.domain.PortListException
 import org.pianojockl.netmap.domain.PortPreset
+import org.pianojockl.netmap.domain.PortProtocol
 import org.pianojockl.netmap.domain.PortSpec
+import org.pianojockl.netmap.domain.PortState
 
 data class DeviceDetailUiState(
     val device: DiscoveredDevice,
     val preset: PortPreset = PortPreset.TOP_20,
     val customPorts: String = "",
+    val protocol: PortProtocol = PortProtocol.TCP,
     val portError: PortListError? = null,
     val portScanning: Boolean = false,
     val portsScanned: Int = 0,
     val portsTotal: Int = 0,
-    val openPorts: List<OpenPort> = emptyList(),
+    val scanElapsedMs: Long = 0L,
+    val portsPerSecond: Int = 0,
+    val portResults: List<OpenPort> = emptyList(),
     val scannedOnce: Boolean = false,
     val error: String? = null,
     val enriching: Boolean = false,
+    val pingSummary: PingSummary? = null,
+    val pingRunning: Boolean = false,
+    val pingError: String? = null,
+    val wolSending: Boolean = false,
+    val wolResult: Boolean? = null,
 )
 
 class DeviceDetailViewModel(
@@ -46,6 +57,7 @@ class DeviceDetailViewModel(
     val uiState: StateFlow<DeviceDetailUiState> = _uiState.asStateFlow()
 
     private var portJob: Job? = null
+    private var pingJob: Job? = null
 
     init {
         refreshInfo()
@@ -69,6 +81,23 @@ class DeviceDetailViewModel(
         _uiState.update { it.copy(preset = preset, portError = null, error = null) }
     }
 
+    fun onProtocolChange(protocol: PortProtocol) {
+        if (_uiState.value.portScanning) return
+        _uiState.update {
+            it.copy(
+                protocol = protocol,
+                portError = null,
+                error = null,
+                portResults = emptyList(),
+                scannedOnce = false,
+                portsScanned = 0,
+                portsTotal = 0,
+                scanElapsedMs = 0L,
+                portsPerSecond = 0,
+            )
+        }
+    }
+
     fun onCustomPortsChange(value: String) {
         _uiState.update { it.copy(customPorts = value, portError = null, error = null) }
     }
@@ -81,51 +110,73 @@ class DeviceDetailViewModel(
             _uiState.update { it.copy(portError = reason) }
             return
         }
+        if (state.protocol == PortProtocol.UDP && ports.size > PortSpec.UDP_MAX_PORTS) {
+            _uiState.update { it.copy(portError = PortListError.UDP_TOO_MANY) }
+            return
+        }
 
         portJob?.cancel()
+        val startNanos = System.nanoTime()
         _uiState.update {
             it.copy(
                 portScanning = true,
                 portError = null,
                 error = null,
-                openPorts = emptyList(),
+                portResults = emptyList(),
                 portsScanned = 0,
                 portsTotal = ports.size,
+                scanElapsedMs = 0L,
+                portsPerSecond = 0,
                 scannedOnce = false,
             )
         }
         portJob = viewModelScope.launch {
             try {
-                val open = repository.scanPorts(
+                val results = repository.scanPorts(
                     ip = ip,
                     ports = ports,
+                    protocol = state.protocol,
                     onProgress = { scanned, total ->
+                        val elapsedMs = ((System.nanoTime() - startNanos) / 1_000_000L).coerceAtLeast(0L)
+                        val rate = if (elapsedMs > 0L) ((scanned * 1000L) / elapsedMs).toInt() else 0
                         _uiState.update { current ->
                             if (current.portScanning) {
-                                current.copy(portsScanned = scanned, portsTotal = total)
+                                current.copy(
+                                    portsScanned = scanned,
+                                    portsTotal = total,
+                                    scanElapsedMs = elapsedMs,
+                                    portsPerSecond = rate,
+                                )
                             } else {
                                 current
                             }
                         }
                     },
-                    onOpenPort = { port ->
+                    onResult = { port ->
                         _uiState.update { current ->
                             if (!current.portScanning) {
                                 current
                             } else {
-                                val updated = (current.openPorts.filterNot { it.port == port.port } + port)
-                                    .sortedBy { it.port }
-                                current.copy(openPorts = updated)
+                                val updated = (current.portResults.filterNot {
+                                    it.port == port.port && it.protocol == port.protocol
+                                } + port).sortedBy { it.port }
+                                current.copy(portResults = updated)
                             }
                         }
                     },
                 )
                 _uiState.update { current ->
+                    val open = results.filter { it.state == PortState.OPEN }.map { it.port }
+                    val mergedOpenPorts = if (state.protocol == PortProtocol.TCP) {
+                        open
+                    } else {
+                        (current.device.openPorts + open).distinct().sorted()
+                    }
                     current.copy(
                         portScanning = false,
                         scannedOnce = true,
-                        openPorts = open.sortedBy { it.port },
-                        device = current.device.copy(openPorts = open.map { it.port }),
+                        portResults = results.sortedBy { it.port },
+                        device = current.device.copy(openPorts = mergedOpenPorts),
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -145,6 +196,66 @@ class DeviceDetailViewModel(
         portJob?.cancel()
         portJob = null
         _uiState.update { it.copy(portScanning = false) }
+    }
+
+    fun runPing() {
+        if (_uiState.value.pingRunning) return
+        pingJob?.cancel()
+        _uiState.update {
+            it.copy(
+                pingRunning = true,
+                pingSummary = null,
+                pingError = null,
+            )
+        }
+        pingJob = viewModelScope.launch {
+            try {
+                val summary = repository.ping(ip) { progress ->
+                    _uiState.update { state ->
+                        if (state.pingRunning) state.copy(pingSummary = progress) else state
+                    }
+                }
+                _uiState.update { state ->
+                    if (state.pingRunning) {
+                        state.copy(pingRunning = false, pingSummary = summary)
+                    } else {
+                        state
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    if (state.pingRunning) {
+                        state.copy(
+                            pingRunning = false,
+                            pingError = e.message ?: e.javaClass.simpleName,
+                        )
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
+    }
+
+    fun wakeOnLan() {
+        val mac = _uiState.value.device.mac ?: return
+        if (_uiState.value.wolSending) return
+        _uiState.update { it.copy(wolSending = true, wolResult = null) }
+        viewModelScope.launch {
+            val result = repository.wakeOnLan(mac)
+            _uiState.update {
+                it.copy(
+                    wolSending = false,
+                    wolResult = result.isSuccess,
+                )
+            }
+        }
+    }
+
+    fun clearWolResult() {
+        _uiState.update { it.copy(wolResult = null) }
     }
 }
 

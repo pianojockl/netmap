@@ -31,12 +31,37 @@ data class DiscoveredDevice(
     val foundViaArp: Boolean = false,
 )
 
+enum class PortProtocol {
+    TCP,
+    UDP,
+}
+
+enum class PortState {
+    OPEN,
+    CLOSED,
+    OPEN_OR_FILTERED,
+    TIMEOUT,
+}
+
 data class OpenPort(
     val port: Int,
     val service: String,
     val banner: String? = null,
     val latencyMs: Long? = null,
+    val protocol: PortProtocol = PortProtocol.TCP,
+    val state: PortState = PortState.OPEN,
 )
+
+data class PingSummary(
+    val sent: Int = 0,
+    val received: Int = 0,
+    val minMs: Long? = null,
+    val avgMs: Long? = null,
+    val maxMs: Long? = null,
+) {
+    val packetLossPercent: Int
+        get() = if (sent <= 0) 0 else ((sent - received) * 100 / sent)
+}
 
 data class ScanProgress(
     val scanned: Int = 0,
@@ -62,7 +87,14 @@ data class TracerouteHop(
     val latencyMs: Long? = null,
     val timedOut: Boolean = false,
     val isDestination: Boolean = false,
-)
+    val latenciesMs: List<Long> = emptyList(),
+) {
+    val minLatencyMs: Long?
+        get() = latenciesMs.minOrNull() ?: latencyMs
+
+    val avgLatencyMs: Long?
+        get() = latenciesMs.takeIf { it.isNotEmpty() }?.average()?.toLong() ?: latencyMs
+}
 
 data class PingProbeResult(
     val hop: TracerouteHop,

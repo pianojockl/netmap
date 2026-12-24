@@ -25,6 +25,9 @@ data class TracerouteUiState(
     val unknownHost: Boolean = false,
     val error: String? = null,
     val finished: Boolean = false,
+    val maxHops: Int = 30,
+    val timeoutSeconds: Int = 1,
+    val accurate: Boolean = false,
 )
 
 class TracerouteViewModel(
@@ -40,6 +43,21 @@ class TracerouteViewModel(
         _uiState.update { it.copy(target = value, targetError = false, unknownHost = false, error = null) }
     }
 
+    fun onMaxHopsChange(value: Int) {
+        if (_uiState.value.running) return
+        _uiState.update { it.copy(maxHops = value.coerceIn(1, 64)) }
+    }
+
+    fun onTimeoutChange(value: Int) {
+        if (_uiState.value.running) return
+        _uiState.update { it.copy(timeoutSeconds = value.coerceIn(1, 10)) }
+    }
+
+    fun onAccurateChange(value: Boolean) {
+        if (_uiState.value.running) return
+        _uiState.update { it.copy(accurate = value) }
+    }
+
     fun start() {
         if (_uiState.value.running) return
         val target = _uiState.value.target.trim()
@@ -47,6 +65,9 @@ class TracerouteViewModel(
             _uiState.update { it.copy(targetError = true) }
             return
         }
+        val maxHops = _uiState.value.maxHops
+        val timeoutSeconds = _uiState.value.timeoutSeconds
+        val probesPerHop = if (_uiState.value.accurate) 3 else 1
         job?.cancel()
         _uiState.update {
             it.copy(
@@ -69,7 +90,12 @@ class TracerouteViewModel(
                     return@launch
                 }
                 _uiState.update { it.copy(resolvedIp = resolved) }
-                repository.traceroute(target) { hop ->
+                repository.traceroute(
+                    target = target,
+                    maxHops = maxHops,
+                    timeoutSeconds = timeoutSeconds,
+                    probesPerHop = probesPerHop,
+                ) { hop ->
                     _uiState.update { state ->
                         if (!state.running) {
                             state

@@ -54,6 +54,21 @@ class PortSpecTest {
             listOf(22, 443),
             PortSpec.portsForPreset(PortPreset.CUSTOM, "22,443").getOrThrow(),
         )
+        assertEquals(1024, PortSpec.portsForPreset(PortPreset.PORT_1_1024).getOrThrow().size)
+        val full = PortSpec.portsForPreset(PortPreset.FULL).getOrThrow()
+        assertEquals(65535, full.size)
+        assertEquals(1, full.first())
+        assertEquals(65535, full.last())
+    }
+
+    @Test
+    fun mapsHttpPortsToBrowserUrls() {
+        assertEquals("http://192.168.1.5:80", PortSpec.browserUrl("192.168.1.5", 80))
+        assertEquals("https://192.168.1.5:443", PortSpec.browserUrl("192.168.1.5", 443))
+        assertEquals("https://192.168.1.5:8443", PortSpec.browserUrl("192.168.1.5", 8443))
+        assertEquals("http://192.168.1.5:8080", PortSpec.browserUrl("192.168.1.5", 8080))
+        assertTrue(PortSpec.browserUrl("192.168.1.5", 22) == null)
+        assertTrue(PortSpec.browserUrl("192.168.1.5", 80, PortProtocol.UDP) == null)
     }
 
     @Test

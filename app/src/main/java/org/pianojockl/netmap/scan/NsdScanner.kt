@@ -13,10 +13,11 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.pianojockl.netmap.domain.DiscoveredService
+import java.util.Collections
 import kotlin.coroutines.resume
 
 class NsdScanner(private val context: Context) {
-    private val serviceTypes = listOf(
+    private val knownServiceTypes = listOf(
         "_http._tcp",
         "_https._tcp",
         "_ssh._tcp",
@@ -72,7 +73,23 @@ class NsdScanner(private val context: Context) {
             }
         }
 
-        val listeners = serviceTypes.mapNotNull { type ->
+        val listeners = Collections.synchronizedList(mutableListOf<NsdManager.DiscoveryListener>())
+        val startedTypes = Collections.synchronizedSet(mutableSetOf<String>())
+
+        fun startTypeDiscovery(rawType: String) {
+            val normalized = rawType.trim().trimEnd('.').lowercase()
+            if (normalized.isEmpty() || normalized == META_SERVICE_TYPE) return
+            val shouldStart = synchronized(startedTypes) {
+                when {
+                    startedTypes.contains(normalized) -> false
+                    startedTypes.size >= MAX_SERVICE_TYPES -> false
+                    else -> {
+                        startedTypes.add(normalized)
+                        true
+                    }
+                }
+            }
+            if (!shouldStart) return
             val listener = object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(regType: String) = Unit
                 override fun onServiceFound(service: NsdServiceInfo) {
@@ -80,17 +97,44 @@ class NsdScanner(private val context: Context) {
                 }
                 override fun onServiceLost(service: NsdServiceInfo) = Unit
                 override fun onDiscoveryStopped(serviceType: String) = Unit
-                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    startedTypes.remove(normalized)
+                }
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
             }
             val started = runCatching {
-                nsdManager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+                nsdManager.discoverServices(normalized, NsdManager.PROTOCOL_DNS_SD, listener)
             }.isSuccess
-            if (started) listener else null
+            if (started) {
+                listeners.add(listener)
+            } else {
+                startedTypes.remove(normalized)
+            }
+        }
+
+        knownServiceTypes.forEach { startTypeDiscovery(it) }
+
+        val metaListener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(regType: String) = Unit
+            override fun onServiceFound(service: NsdServiceInfo) {
+                val type = service.serviceType ?: return
+                startTypeDiscovery(type)
+            }
+            override fun onServiceLost(service: NsdServiceInfo) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        val metaStarted = runCatching {
+            nsdManager.discoverServices(META_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, metaListener)
+        }.isSuccess
+        if (metaStarted) {
+            listeners.add(metaListener)
         }
 
         awaitClose {
-            listeners.forEach { listener ->
+            val snapshot = synchronized(listeners) { listeners.toList() }
+            snapshot.forEach { listener ->
                 runCatching { nsdManager.stopServiceDiscovery(listener) }
             }
             pending.close()
@@ -115,4 +159,9 @@ class NsdScanner(private val context: Context) {
                 if (cont.isActive) cont.resume(null)
             }
         }
+
+    companion object {
+        private const val META_SERVICE_TYPE = "_services._dns-sd._udp"
+        private const val MAX_SERVICE_TYPES = 20
+    }
 }

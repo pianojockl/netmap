@@ -47,21 +47,20 @@ jobs:
           key: debug-keystore-v1
 
       - name: Build, test and lint
-        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug
+        run: ./gradlew assembleRelease testDebugUnitTest lintDebug
 
       # Versioned file names so downloaded APKs can never be mixed up.
-      - name: Collect APKs and mapping
+      - name: Collect APK and mapping
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/netmap-${version}-debug.apk"
           cp app/build/outputs/apk/release/app-release.apk "dist/netmap-${version}.apk"
           cp app/build/outputs/apk/release/app-release.apk dist/netmap.apk
           gzip -c app/build/outputs/mapping/release/mapping.txt > dist/mapping.txt.gz
           echo "APK: netmap-${version}.apk"
           echo "Rolling APK: netmap.apk"
 
-      - name: Upload APKs
+      - name: Upload APKs and mapping
         uses: actions/upload-artifact@v7
         with:
           name: netmap-apk
@@ -77,9 +76,9 @@ jobs:
           version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest \
-            dist/netmap.apk "dist/netmap-${version}.apk" "dist/netmap-${version}-debug.apk" dist/mapping.txt.gz \
+            dist/netmap.apk "dist/netmap-${version}.apk" dist/mapping.txt.gz \
             --title "Latest minified build" \
-            --notes "Automatischer minifizierter Release-Build von main (${GITHUB_SHA}, Version ${version}). Debug-APK und R8-Mapping liegen bei." \
+            --notes "Automatischer minifizierter Release-Build von main (${GITHUB_SHA}, Version ${version}). R8-Mapping liegt bei." \
             --prerelease
 
       - name: Publish tagged release
@@ -89,6 +88,6 @@ jobs:
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
           gh release create "$GITHUB_REF_NAME" \
-            "dist/netmap-${version}.apk" "dist/netmap-${version}-debug.apk" dist/mapping.txt.gz \
+            "dist/netmap-${version}.apk" dist/netmap.apk dist/mapping.txt.gz \
             --title "NetMap $GITHUB_REF_NAME" \
             --generate-notes

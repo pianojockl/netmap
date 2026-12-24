@@ -5,10 +5,10 @@ Arbeitspakete und die Abnahmekriterien für die Weiterentwicklung von NetMap.
 Die Reihenfolge ist als Empfehlung gedacht: erst Stabilität und Testbarkeit,
 dann neue Scan-Funktionen, danach Verlauf/Gerätegedächtnis und UI-Feinschliff.
 
-**Aktueller Stand:** Version `0.2.0` (`versionCode = 2`), **M1 umgesetzt**.
-Der Build (`assembleDebug assembleRelease testDebugUnitTest lintDebug`) ist auf
-GitHub Actions grün; es gibt 30 reine JVM-Unit-Tests. Jeder Build auf `main`
-aktualisiert das Rolling Release `latest` mit einem minifizierten APK.
+**Aktueller Stand:** Version `0.3.0` (`versionCode = 3`), **M1 + M2 umgesetzt**.
+Der Build (`assembleRelease testDebugUnitTest lintDebug`) ist auf GitHub Actions
+grün; es gibt 44 reine JVM-Unit-Tests. Jeder Build auf `main` aktualisiert das
+Rolling Release `latest` mit einem minifizierten APK.
 
 ---
 
@@ -141,7 +141,7 @@ ergänzen, ohne die UI zu überladen.
 
 #### M2.1 UDP-Port-Scan (best effort)
 
-- [ ] `UdpScanner` in `scan/` implementieren:
+- [x] `UdpScanner` in `scan/` implementieren:
   - `DatagramSocket` verbinden, kleines Probe-Paket senden, kurz auf Antwort
     warten; `PortUnreachableException` bzw. ICMP-Fehler als „geschlossen“
     werten, Timeout als „offen|gefiltert|unbekannt“.
@@ -151,65 +151,65 @@ ergänzen, ohne die UI zu überladen.
     Gerätedetail als zwei Chips „TCP“ / „UDP“.
   - Klare UI-Hinweise, dass UDP auf Android ohne Root unzuverlässig ist
     (kein ICMP-Feedback garantiert).
-- [ ] Tests für UDP-Parser/Zustandslogik mit Fake-Sender (keine echten Sockets
+- [x] Tests für UDP-Parser/Zustandslogik mit Fake-Sender (keine echten Sockets
   in Unit-Tests).
 - Akzeptanz: TCP-Scan bleibt Default und unverändert schnell; UDP-Scan blockiert
   die UI nicht und ist klar als best effort gekennzeichnet.
 
 #### M2.2 Port-Scan-Komfort
 
-- [ ] Portbereich-Auswahl erweitern: Presets „Top 20“, „Top 100“, „Web“,
+- [x] Portbereich-Auswahl erweitern: Presets „Top 20“, „Top 100“, „Web“,
   „Häufig“ plus „1–1024“ und „Voll (1–65535, langsam)“ mit Warnhinweis;
   bestehendes Custom-Feld bleibt.
-- [ ] Scan-Dauer und Fortschritt (Ports/s) anzeigen; nach Abschluss
+- [x] Scan-Dauer und Fortschritt (Ports/s) anzeigen; nach Abschluss
   „Erneut scannen“-Button.
-- [ ] Offene Ports antippbar machen: Port/Host in Zwischenablage kopieren,
+- [x] Offene Ports antippbar machen: Port/Host in Zwischenablage kopieren,
   bei HTTP/HTTPS zusätzlich „Im Browser öffnen“ (`http://host:port` bzw.
   `https://...`) anbieten.
-- [ ] Banner-Erkennung leicht verbessern (HTTP-Statuszeile, SSH-Banner,
+- [x] Banner-Erkennung leicht verbessern (HTTP-Statuszeile, SSH-Banner,
   Titel-Tag optional) – rein heuristisch, keine großen HTTP-Bibliotheken.
-- [ ] `PortSpec.serviceName` bleibt englisch/neutral; falls lokalisiert
+- [x] `PortSpec.serviceName` bleibt englisch/neutral; falls lokalisiert
   gewünscht, Mapping in UI-Schicht statt im Domain-Objekt.
 - Akzeptanz: Port-Scan bricht sauber ab, Ergebnisliste bleibt sortiert,
   keine UI-Freezes; Tests für Presets/Validierung erweitert.
 
 #### M2.3 Geräte-Details und Ping/WoL
 
-- [ ] **Ping-Test:** Button im Gerätedetail, der 4–5 ICMP/TCP-Probes ausführt
+- [x] **Ping-Test:** Button im Gerätedetail, der 4–5 ICMP/TCP-Probes ausführt
   und Min/Mittel/Max-Latenz sowie Paketverlust anzeigt. Ergebnis als
   `PingSummary` im State; kein Root nötig (System-`ping` oder
   `InetAddress.isReachable` mit Zeitmessung).
-- [ ] **Wake-on-LAN:** wenn MAC vorhanden, Magic Packet per UDP-Broadcast an
+- [x] **Wake-on-LAN:** wenn MAC vorhanden, Magic Packet per UDP-Broadcast an
   Port 9 senden (`DatagramSocket` mit Broadcast erlauben). Button „Aufwecken“
   mit Bestätigung/Toast; nur im lokalen Netz sinnvoll. Keine neue Permission
   nötig.
-- [ ] Kopier-Aktionen für IP, MAC, Hostname (Clipboard + Snackbar/Toast) und
+- [x] Kopier-Aktionen für IP, MAC, Hostname (Clipboard + Snackbar/Toast) und
   optional „Host kopieren“ im Traceroute.
-- [ ] Akzeptanz: Aktionen funktionieren offline, Fehler werden freundlich
+- [x] Akzeptanz: Aktionen funktionieren offline, Fehler werden freundlich
   angezeigt, keine Abstürze bei fehlender MAC.
 
 #### M2.4 Traceroute verbessern
 
-- [ ] Einstellbare Parameter in der UI: Max. Hops (Standard 30) und Timeout
+- [x] Einstellbare Parameter in der UI: Max. Hops (Standard 30) und Timeout
   (Standard 1 s), z. B. als kleine Auswahl/Chips.
-- [ ] 3 Probes pro Hop oder optional „genauer“ (mehrere RTTs pro Hop)
+- [x] 3 Probes pro Hop oder optional „genauer“ (mehrere RTTs pro Hop)
   anbieten; Ergebnisanzeige entsprechend (IP, Hostname, min/avg RTT).
-- [ ] Ergebnis teilen/kopieren (Textform), Abbrechen sauber halten.
-- [ ] Parser-Tests für weitere Ping-Varianten (toybox/iputils, `time<1 ms`,
+- [x] Ergebnis teilen/kopieren (Textform), Abbrechen sauber halten.
+- [x] Parser-Tests für weitere Ping-Varianten (toybox/iputils, `time<1 ms`,
   `Destination Host Unreachable`, IPv6-Fehlerfälle) ergänzen.
-- [ ] Akzeptanz: bestehende manuelle Zielübergabe aus Gerätedetail bleibt;
+- [x] Akzeptanz: bestehende manuelle Zielübergabe aus Gerätedetail bleibt;
   Traceroute zeigt bei ICMP-Blockade weiterhin Timeouts ohne Crash.
 
 #### M2.5 mDNS/NSD erweitern
 
-- [ ] Dynamische Diensttypen-Erkennung via `_services._dns-sd._udp` versuchen
+- [x] Dynamische Diensttypen-Erkennung via `_services._dns-sd._udp` versuchen
   und gefundene Typen zusätzlich zu den bekannten Typen abfragen (Limit auf
   z. B. 20 Typen, Duplikate vermeiden).
-- [ ] Dienstaktionen: Host/Adresse kopieren, bei `_http._tcp`/`_https._tcp`
+- [x] Dienstaktionen: Host/Adresse kopieren, bei `_http._tcp`/`_https._tcp`
   URL im Browser öffnen (`http://host:port`), optional `_ssh._tcp` als
   Hinweis anzeigen.
 - [ ] „Dienste speichern“ im Verlauf? Optional erst mit M3 (Persistenz) lösen.
-- [ ] Akzeptanz: Multicast-Lock aus M1 aktiv; Dienste erscheinen dedupliziert;
+- [x] Akzeptanz: Multicast-Lock aus M1 aktiv; Dienste erscheinen dedupliziert;
   Discovery stoppt zuverlässig.
 
 ---

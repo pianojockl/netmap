@@ -45,4 +45,37 @@ class TracerouteParserTest {
         assertTrue(result.hop.timedOut)
         assertFalse(result.reached)
     }
+
+    @Test
+    fun parsesSubMillisecondLatency() {
+        val output = "64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time<1 ms"
+        val result = TracerouteParser.parsePingOutput(output, ttl = 1, targetIp = "192.168.1.1")
+        assertEquals(1L, result.hop.latencyMs)
+        assertTrue(result.reached)
+    }
+
+    @Test
+    fun parsesDestinationHostUnreachableAsHop() {
+        val output = "From 192.168.1.1: icmp_seq=1 Destination Host Unreachable"
+        val result = TracerouteParser.parsePingOutput(output, ttl = 2, targetIp = "10.0.0.5")
+        assertEquals("192.168.1.1", result.hop.ip)
+        assertFalse(result.hop.timedOut)
+        assertFalse(result.reached)
+    }
+
+    @Test
+    fun parsesIpv6LinkLocalHopDelimiter() {
+        val output = "From fe80::1: icmp_seq=1 Time to live exceeded"
+        val result = TracerouteParser.parsePingOutput(output, ttl = 1, targetIp = "2001:4860:4860::8888")
+        assertEquals("fe80::1", result.hop.ip)
+        assertFalse(result.hop.timedOut)
+    }
+
+    @Test
+    fun networkUnreachableYieldsTimeout() {
+        val output = "ping: sendmsg: Network is unreachable"
+        val result = TracerouteParser.parsePingOutput(output, ttl = 1, targetIp = "10.0.0.5")
+        assertTrue(result.hop.timedOut)
+        assertNull(result.hop.ip)
+    }
 }

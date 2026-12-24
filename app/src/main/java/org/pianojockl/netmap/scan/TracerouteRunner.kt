@@ -7,16 +7,20 @@ import org.pianojockl.netmap.domain.TracerouteHop
 import org.pianojockl.netmap.domain.TracerouteParser
 import java.net.InetAddress
 import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 class TracerouteRunner(
-    private val maxHops: Int = 30,
-    private val timeoutSeconds: Int = 1,
+    private val defaultMaxHops: Int = 30,
+    private val defaultTimeoutSeconds: Int = 1,
 ) {
     suspend fun trace(
         target: String,
+        maxHops: Int = defaultMaxHops,
+        timeoutSeconds: Int = defaultTimeoutSeconds,
+        probesPerHop: Int = 1,
         onHop: (TracerouteHop) -> Unit,
     ): List<TracerouteHop> = withContext(Dispatchers.IO) {
         val resolvedIp = runCatching { InetAddress.getByName(target).hostAddress }.getOrNull()
@@ -25,17 +29,43 @@ class TracerouteRunner(
             Thread(runnable, "netmap-trace-dns").apply { isDaemon = true }
         }
         try {
-            for (ttl in 1..maxHops) {
+            val probeCount = probesPerHop.coerceIn(1, 5)
+            val maxTtl = maxHops.coerceIn(1, 64)
+            val timeout = timeoutSeconds.coerceIn(1, 10)
+            for (ttl in 1..maxTtl) {
                 ensureActive()
-                val output = runPing(target, ttl)
-                val probe = TracerouteParser.parsePingOutput(output, ttl, resolvedIp)
-                val hop = probe.hop.copy(
-                    hostname = probe.hop.ip?.let { reverseLookup(it, dnsExecutor) },
-                    isDestination = probe.reached,
+                var chosenIp: String? = null
+                var reached = false
+                var allTimedOut = true
+                val latencies = mutableListOf<Long>()
+                for (probeIndex in 0 until probeCount) {
+                    ensureActive()
+                    val output = runPing(target, ttl, timeout)
+                    val probe = TracerouteParser.parsePingOutput(output, ttl, resolvedIp)
+                    if (!probe.hop.timedOut) {
+                        allTimedOut = false
+                    }
+                    if (chosenIp == null && probe.hop.ip != null) {
+                        chosenIp = probe.hop.ip
+                    }
+                    probe.hop.latencyMs?.let { latencies.add(it) }
+                    if (probe.reached) {
+                        reached = true
+                    }
+                }
+                val minLatency = latencies.minOrNull()
+                val hop = TracerouteHop(
+                    ttl = ttl,
+                    ip = chosenIp,
+                    hostname = chosenIp?.let { reverseLookup(it, dnsExecutor) },
+                    latencyMs = minLatency,
+                    timedOut = allTimedOut || chosenIp == null,
+                    isDestination = reached,
+                    latenciesMs = latencies,
                 )
                 hops.add(hop)
                 onHop(hop)
-                if (probe.reached) break
+                if (reached) break
             }
         } finally {
             dnsExecutor.shutdownNow()
@@ -43,7 +73,7 @@ class TracerouteRunner(
         hops
     }
 
-    private fun runPing(target: String, ttl: Int): String {
+    private fun runPing(target: String, ttl: Int, timeoutSeconds: Int): String {
         val baseArgs = listOf(
             "-c", "1",
             "-W", timeoutSeconds.toString(),
@@ -70,7 +100,7 @@ class TracerouteRunner(
         return ""
     }
 
-    private fun reverseLookup(ip: String, executor: java.util.concurrent.ExecutorService): String? {
+    private fun reverseLookup(ip: String, executor: ExecutorService): String? {
         val future = executor.submit(Callable {
             runCatching {
                 val host = InetAddress.getByName(ip).canonicalHostName
