@@ -47,7 +47,7 @@ jobs:
           key: debug-keystore-v1
 
       - name: Build, test and lint
-        run: ./gradlew assembleRelease testDebugUnitTest lintDebug
+        run: ./gradlew assembleRelease testDebugUnitTest lintDebug --stacktrace
 
       # Versioned file names so downloaded APKs can never be mixed up.
       - name: Collect APK and mapping
@@ -67,6 +67,15 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Publish rolling minified build
         if: github.ref == 'refs/heads/main'
