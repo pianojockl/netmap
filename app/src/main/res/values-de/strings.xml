@@ -227,4 +227,6 @@
     <string name="interfaces_copied">Interfaces kopiert</string>
     <string name="interfaces_share_title">Netzwerk-Interfaces teilen</string>
     <string name="interfaces_none">Keine</string>
+    <string name="scan_interface_title">Scan-Interface</string>
+    <string name="scan_interface_bind_error">Bindung an Interface %1$s fehlgeschlagen. RethinkDNS-/VPN-Freigabe prüfen oder ein anderes Interface wählen.</string>
 </resources>

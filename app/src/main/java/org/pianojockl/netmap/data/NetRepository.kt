@@ -1,9 +1,14 @@
 package org.pianojockl.netmap.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.pianojockl.netmap.data.history.HistoryDao
 import org.pianojockl.netmap.data.history.ScanSessionEntity
@@ -33,6 +38,10 @@ import org.pianojockl.netmap.scan.WolSender
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 
+class InterfaceBindingException(
+    val interfaceName: String?,
+) : Exception("Could not bind to selected network interface")
+
 class NetRepository(
     context: Context,
     private val historyDao: HistoryDao,
@@ -44,8 +53,18 @@ class NetRepository(
     private val tracerouteRunner = TracerouteRunner()
     private val nsdScanner = NsdScanner(appContext)
     private val cachedDevices = ConcurrentHashMap<String, DiscoveredDevice>()
+    private val networkBindingMutex = Mutex()
+
+    @Volatile
+    private var preferredNetwork: NetworkSnapshot? = null
 
     fun networkSnapshot(): NetworkSnapshot = networkInfoProvider.snapshot()
+
+    fun availableNetworks(): List<NetworkSnapshot> = networkInfoProvider.availableNetworks()
+
+    fun selectPreferredNetwork(network: NetworkSnapshot?) {
+        preferredNetwork = network
+    }
 
     fun networkInterfacesSnapshot(): NetworkInterfacesSnapshot =
         networkInterfacesProvider.snapshot()
@@ -71,16 +90,18 @@ class NetRepository(
             is TargetParseResult.Success -> result
             is TargetParseResult.Failure -> throw IllegalArgumentException("Invalid target: ${result.error}")
         }
-        val snapshot = networkInfoProvider.snapshot()
+        val selected = preferredNetwork ?: networkInfoProvider.snapshot()
         val discovery = HostDiscovery(vendorDatabaseProvider)
         val startedAt = System.currentTimeMillis()
-        val devices = discovery.discover(
-            range = parsed.range,
-            gatewayIp = snapshot.gateway,
-            onProgress = onProgress,
-        ) { device ->
-            cachedDevices[device.ip] = device
-            onDevice(device)
+        val devices = withPreferredNetwork {
+            discovery.discover(
+                range = parsed.range,
+                gatewayIp = selected.gateway,
+                onProgress = onProgress,
+            ) { device ->
+                cachedDevices[device.ip] = device
+                onDevice(device)
+            }
         }
         val finishedAt = System.currentTimeMillis()
         val scanResult = ScanResult(
@@ -135,9 +156,11 @@ class NetRepository(
         onProgress: (Int, Int) -> Unit,
         onResult: (OpenPort) -> Unit,
     ): List<OpenPort> {
-        val results = when (protocol) {
-            PortProtocol.TCP -> PortScanner().scan(ip, ports, onProgress, onResult)
-            PortProtocol.UDP -> UdpScanner().scan(ip, ports, onProgress, onResult)
+        val results = withPreferredNetwork {
+            when (protocol) {
+                PortProtocol.TCP -> PortScanner().scan(ip, ports, onProgress, onResult)
+                PortProtocol.UDP -> UdpScanner().scan(ip, ports, onProgress, onResult)
+            }
         }
         cachedDevices[ip]?.let { device ->
             val openPorts = if (protocol == PortProtocol.TCP) {
@@ -155,9 +178,13 @@ class NetRepository(
     suspend fun ping(
         host: String,
         onProgress: (PingSummary) -> Unit,
-    ): PingSummary = PingRunner().ping(host, onProgress)
+    ): PingSummary = withPreferredNetwork {
+        PingRunner().ping(host, onProgress)
+    }
 
-    suspend fun wakeOnLan(mac: String): Result<Unit> = WolSender().send(mac)
+    suspend fun wakeOnLan(mac: String): Result<Unit> = withPreferredNetwork {
+        WolSender().send(mac)
+    }
 
     suspend fun traceroute(
         target: String,
@@ -165,13 +192,73 @@ class NetRepository(
         timeoutSeconds: Int = 1,
         probesPerHop: Int = 1,
         onHop: (TracerouteHop) -> Unit,
-    ): List<TracerouteHop> = tracerouteRunner.trace(
-        target = target,
-        maxHops = maxHops,
-        timeoutSeconds = timeoutSeconds,
-        probesPerHop = probesPerHop,
-        onHop = onHop,
-    )
+    ): List<TracerouteHop> = withPreferredNetwork {
+        tracerouteRunner.trace(
+            target = target,
+            maxHops = maxHops,
+            timeoutSeconds = timeoutSeconds,
+            probesPerHop = probesPerHop,
+            onHop = onHop,
+        )
+    }
+
+    private suspend fun <T> withPreferredNetwork(block: suspend () -> T): T =
+        networkBindingMutex.withLock {
+            val selected = preferredNetwork
+            val handle = selected?.networkHandle
+            if (selected == null ||
+                selected.isActive ||
+                handle == null ||
+                Build.VERSION.SDK_INT < 28
+            ) {
+                return@withLock block()
+            }
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@withLock block()
+            val network = if (Build.VERSION.SDK_INT >= 28) {
+                runCatching { Network.fromNetworkHandle(handle) }.getOrNull()
+            } else {
+                null
+            } ?: throw InterfaceBindingException(selected.interfaceName)
+            val bound = runCatching { cm.bindProcessToNetwork(network) }.getOrDefault(false)
+            if (!bound) {
+                // Some VPN setups (e.g. RethinkDNS "Exclude Private IPs")
+                // already route the LAN directly through the default network.
+                if (selected.gateway != null && gatewayReachable(selected.gateway)) {
+                    return@withLock block()
+                }
+                throw InterfaceBindingException(selected.interfaceName)
+            }
+            try {
+                block()
+            } finally {
+                runCatching { cm.bindProcessToNetwork(null) }
+            }
+        }
+
+    private suspend fun gatewayReachable(gateway: String): Boolean = withContext(Dispatchers.IO) {
+        val args = listOf("-c", "1", "-W", "1", gateway)
+        val commands = listOf(
+            listOf("ping") + args,
+            listOf("/system/bin/ping") + args,
+        )
+        for (command in commands) {
+            val output = runCatching {
+                val process = ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .start()
+                val finished = process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                if (!finished) {
+                    process.destroyForcibly()
+                }
+                process.inputStream.bufferedReader().use { it.readText() }
+            }.getOrNull().orEmpty()
+            if (output.contains("bytes from") || output.contains("time=") || output.contains("time<")) {
+                return@withContext true
+            }
+        }
+        false
+    }
 
     fun discoverServices(): Flow<DiscoveredService> = nsdScanner.discover()
 

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.pianojockl.netmap.data.InterfaceBindingException
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.IpUtils
@@ -21,12 +22,14 @@ import org.pianojockl.netmap.domain.TargetParseResult
 
 data class ScanUiState(
     val network: NetworkSnapshot = NetworkSnapshot(),
+    val availableNetworks: List<NetworkSnapshot> = emptyList(),
     val target: String = "",
     val targetError: TargetError? = null,
     val scanning: Boolean = false,
     val progress: ScanProgress = ScanProgress(),
     val devices: List<DiscoveredDevice> = emptyList(),
     val error: String? = null,
+    val bindingError: String? = null,
     val completed: Boolean = false,
     val savedToHistory: Boolean = false,
     val scanId: Long = 0L,
@@ -39,6 +42,7 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
     private var scanJob: Job? = null
     private var networkJob: Job? = null
     private var lastAutoTarget: String? = null
+    private var selectedHandle: Long? = null
     private var nextScanId: Long = 0L
 
     init {
@@ -49,43 +53,91 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
         networkJob?.cancel()
         networkJob = viewModelScope.launch {
             try {
-                repository.observeNetwork().collect { snapshot ->
-                    applyNetworkSnapshot(snapshot)
+                repository.observeNetwork().collect {
+                    refreshNetworkInternal()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                applyNetworkSnapshot(repository.networkSnapshot())
+                refreshNetworkInternal()
             }
         }
     }
 
     fun refreshNetwork() {
-        applyNetworkSnapshot(repository.networkSnapshot())
+        refreshNetworkInternal()
     }
 
-    private fun applyNetworkSnapshot(snapshot: NetworkSnapshot) {
+    private fun refreshNetworkInternal() {
+        val available = repository.availableNetworks()
+        val selected = available.firstOrNull { it.networkHandle == selectedHandle }
+            ?: available.firstOrNull()
+        if (selected == null) {
+            _uiState.update { current ->
+                current.copy(
+                    network = repository.networkSnapshot(),
+                    availableNetworks = available,
+                )
+            }
+            return
+        }
+        selectedHandle = selected.networkHandle
+        repository.selectPreferredNetwork(selected)
+        val auto = selected.cidr ?: DEFAULT_NETWORK
+        val previousAuto = lastAutoTarget
+        lastAutoTarget = auto
         _uiState.update { current ->
-            val auto = snapshot.cidr ?: DEFAULT_NETWORK
-            val newTarget = if (current.target.isBlank() || current.target == lastAutoTarget) {
+            val newTarget = if (current.target.isBlank() || current.target == previousAuto) {
                 auto
             } else {
                 current.target
             }
-            lastAutoTarget = auto
-            current.copy(network = snapshot, target = newTarget, targetError = null)
+            current.copy(
+                network = selected,
+                availableNetworks = available,
+                target = newTarget,
+                targetError = null,
+            )
+        }
+    }
+
+    fun selectNetwork(handle: Long?) {
+        val selected = _uiState.value.availableNetworks
+            .firstOrNull { it.networkHandle == handle }
+            ?: return
+        selectedHandle = handle
+        repository.selectPreferredNetwork(selected)
+        val auto = selected.cidr ?: DEFAULT_NETWORK
+        lastAutoTarget = auto
+        _uiState.update { current ->
+            current.copy(
+                network = selected,
+                target = auto,
+                targetError = null,
+                error = null,
+                bindingError = null,
+            )
         }
     }
 
     fun setTargetToCurrentNetwork() {
-        val snapshot = repository.networkSnapshot()
+        val snapshot = _uiState.value.network
         val auto = snapshot.cidr ?: DEFAULT_NETWORK
         lastAutoTarget = auto
-        _uiState.update { it.copy(network = snapshot, target = auto, targetError = null) }
+        _uiState.update {
+            it.copy(
+                target = auto,
+                targetError = null,
+                bindingError = null,
+                error = null,
+            )
+        }
     }
 
     fun onTargetChange(value: String) {
-        _uiState.update { it.copy(target = value, targetError = null, error = null) }
+        _uiState.update {
+            it.copy(target = value, targetError = null, error = null, bindingError = null)
+        }
     }
 
     fun startScan() {
@@ -108,6 +160,7 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
                 scanId = scanId,
                 targetError = null,
                 error = null,
+                bindingError = null,
                 progress = ScanProgress(0, success.range.size, 0),
                 devices = emptyList(),
                 completed = false,
@@ -164,6 +217,18 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (e: InterfaceBindingException) {
+                _uiState.update { state ->
+                    if (!state.scanning || state.scanId != scanId) {
+                        state
+                    } else {
+                        state.copy(
+                            scanning = false,
+                            bindingError = e.interfaceName ?: "?",
+                            error = null,
+                        )
+                    }
+                }
             } catch (e: Exception) {
                 _uiState.update { state ->
                     if (!state.scanning || state.scanId != scanId) {

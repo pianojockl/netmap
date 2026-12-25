@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,6 +111,8 @@ fun ScanScreen(
             item {
                 NetworkCard(
                     snapshot = state.network,
+                    availableNetworks = state.availableNetworks,
+                    onSelectNetwork = viewModel::selectNetwork,
                     onUseCurrent = { viewModel.setTargetToCurrentNetwork() },
                 )
             }
@@ -122,6 +127,13 @@ fun ScanScreen(
                     },
                     onStop = viewModel::cancelScan,
                 )
+            }
+            state.bindingError?.let { interfaceName ->
+                item {
+                    ErrorCard(
+                        message = stringResource(R.string.scan_interface_bind_error, interfaceName),
+                    )
+                }
             }
             state.error?.let { message ->
                 item {
@@ -167,9 +179,12 @@ fun ScanScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NetworkCard(
     snapshot: NetworkSnapshot,
+    availableNetworks: List<NetworkSnapshot>,
+    onSelectNetwork: (Long?) -> Unit,
     onUseCurrent: () -> Unit,
 ) {
     Card(
@@ -195,6 +210,31 @@ private fun NetworkCard(
                     modifier = Modifier.weight(1f),
                 )
                 PillBadge(text = transportLabel(snapshot.transport))
+            }
+            if (availableNetworks.size > 1) {
+                Text(
+                    text = stringResource(R.string.scan_interface_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        availableNetworks,
+                        key = { it.networkHandle ?: it.interfaceName?.hashCode() ?: 0 },
+                    ) { network ->
+                        val label = buildString {
+                            append(transportLabel(network.transport))
+                            network.interfaceName?.let { append(" · ").append(it) }
+                            network.cidr?.let { append(" · ").append(it) }
+                        }
+                        FilterChip(
+                            selected = snapshot.networkHandle == network.networkHandle &&
+                                snapshot.interfaceName == network.interfaceName,
+                            onClick = { onSelectNetwork(network.networkHandle) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
             }
             InfoRow(
                 icon = Icons.Filled.Lan,

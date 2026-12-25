@@ -86,7 +86,58 @@ class NetworkInfoProvider(private val context: Context) {
             gateway = gateway,
             dnsServers = dns,
             cidr = cidr,
+            networkHandle = selected.network?.let { network ->
+                runCatching { network.networkHandle }.getOrNull()
+            },
+            isActive = selected.network != null && selected.network == cm?.activeNetwork,
         )
+    }
+
+    fun availableNetworks(): List<NetworkSnapshot> {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return listOf(snapshot())
+        val active = cm.activeNetwork
+        val result = runCatching {
+            cm.allNetworks.orEmpty().mapNotNull { network ->
+                val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
+                    ?: return@mapNotNull null
+                val lp = runCatching { cm.getLinkProperties(network) }.getOrNull()
+                    ?: return@mapNotNull null
+                val ipv4Link = lp.linkAddresses.firstOrNull { it.address is Inet4Address }
+                    ?: return@mapNotNull null
+                val localIp = (ipv4Link.address as? Inet4Address)?.hostAddress
+                    ?: return@mapNotNull null
+                val prefix = ipv4Link.prefixLength
+                NetworkSnapshot(
+                    transport = networkTransport(caps),
+                    interfaceName = lp.interfaceName,
+                    localIp = localIp,
+                    prefixLength = prefix,
+                    gateway = gatewayOf(lp),
+                    dnsServers = lp.dnsServers.mapNotNull { it.hostAddress },
+                    cidr = IpUtils.cidrFor(localIp, prefix),
+                    networkHandle = runCatching { network.networkHandle }.getOrNull(),
+                    isActive = network == active,
+                )
+            }
+        }.getOrDefault(emptyList())
+        if (result.isEmpty()) return listOf(snapshot())
+        return result.sortedWith(
+            compareByDescending<NetworkSnapshot> { networkScore(it) }
+                .thenBy { it.interfaceName.orEmpty() },
+        )
+    }
+
+    private fun networkScore(network: NetworkSnapshot): Int {
+        var score = when (network.transport) {
+            NetworkTransport.WIFI -> 50
+            NetworkTransport.ETHERNET -> 40
+            NetworkTransport.VPN -> -100
+            NetworkTransport.CELLULAR -> 5
+            else -> 10
+        }
+        if (network.isActive) score += 5
+        return score
     }
 
     private fun selectNetwork(cm: ConnectivityManager?): SelectedNetwork {

@@ -39,6 +39,10 @@ benutzerdefinierten Netzwerk-Scans.
   sowie dynamisch gefundene Diensttypen (`_services._dns-sd._udp`),
   dedupliziert; Host/Adresse kopieren und HTTP/HTTPS-Dienste im Browser
   öffnen.
+- **Interface-Auswahl:** Auf dem Scan-Bildschirm kann zwischen den
+  verfügbaren Android-Netzen/Interfaces (z. B. `WLAN · wlan0` oder
+  `VPN · tun1`) gewählt werden; während des Scans werden die Sockets an das
+  gewählte Interface gebunden, der Zielbereich wird passend übernommen.
 - **Netzwerk-Interfaces:** Diagnose-Screen unter Tools mit aktivem Netzwerk
   für NetMap, allen Android-Netzen (`ConnectivityManager`) und allen
   OS-Interfaces (`wlan0`, `tun0`, `rmnet*`, `lo`, …) inkl. Adressen, Gateway,
