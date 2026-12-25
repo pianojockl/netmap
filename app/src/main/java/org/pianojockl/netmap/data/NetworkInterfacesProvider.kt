@@ -18,11 +18,15 @@ class NetworkInterfacesProvider(context: Context) {
     fun snapshot(): NetworkInterfacesSnapshot {
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val active = cm?.activeNetwork
-        val networks = runCatching {
-            cm?.allNetworks.orEmpty().mapNotNull { network ->
-                buildNetworkInfo(cm, network, network == active)
-            }
-        }.getOrDefault(emptyList()).sortedWith(
+        val networks = if (cm == null) {
+            emptyList()
+        } else {
+            runCatching {
+                cm.allNetworks.orEmpty().mapNotNull { network ->
+                    buildNetworkInfo(cm, network, network == active)
+                }
+            }.getOrDefault(emptyList())
+        }.sortedWith(
             compareByDescending<AndroidNetworkInfo> { it.isActive }
                 .thenBy { it.transport.ordinal }
                 .thenBy { it.interfaceName.orEmpty() },
@@ -95,7 +99,7 @@ class NetworkInterfacesProvider(context: Context) {
             isLoopback = runCatching { networkInterface.isLoopback }.getOrDefault(false),
             isVirtual = runCatching { networkInterface.isVirtual }.getOrDefault(false),
             isPointToPoint = runCatching { networkInterface.isPointToPoint }.getOrDefault(false),
-            supportsMulticast = runCatching { networkInterface.supportsMulticast }.getOrDefault(false),
+            supportsMulticast = runCatching { networkInterface.supportsMulticast() }.getOrDefault(false),
             mtu = runCatching { networkInterface.mtu }.getOrDefault(0),
             hardwareAddress = hardware,
             addresses = addresses,
