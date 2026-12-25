@@ -93,6 +93,16 @@ class NetworkInfoProvider(private val context: Context) {
         )
     }
 
+    fun networkForHandle(handle: Long): Network? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        return runCatching {
+            cm.allNetworks.orEmpty().firstOrNull { network ->
+                runCatching { network.networkHandle }.getOrNull() == handle
+            }
+        }.getOrNull()
+    }
+
     fun availableNetworks(): List<NetworkSnapshot> {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return listOf(snapshot())

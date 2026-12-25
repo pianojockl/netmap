@@ -209,17 +209,20 @@ class NetRepository(
             if (selected == null ||
                 selected.isActive ||
                 handle == null ||
-                Build.VERSION.SDK_INT < 28
+                Build.VERSION.SDK_INT < 23
             ) {
                 return@withLock block()
             }
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return@withLock block()
-            val network = if (Build.VERSION.SDK_INT >= 28) {
-                runCatching { Network.fromNetworkHandle(handle) }.getOrNull()
-            } else {
-                null
-            } ?: throw InterfaceBindingException(selected.interfaceName)
+            // Use the actual Network object from ConnectivityManager rather
+            // than reconstructing it from a handle string.
+            val network = networkInfoProvider.networkForHandle(handle)
+                ?: if (Build.VERSION.SDK_INT >= 28) {
+                    runCatching { Network.fromNetworkHandle(handle) }.getOrNull()
+                } else {
+                    null
+                } ?: throw InterfaceBindingException(selected.interfaceName)
             val bound = runCatching { cm.bindProcessToNetwork(network) }.getOrDefault(false)
             if (!bound) {
                 // Some VPN setups (e.g. RethinkDNS "Exclude Private IPs")
