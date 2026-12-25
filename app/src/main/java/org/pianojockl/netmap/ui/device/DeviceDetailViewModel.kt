@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.pianojockl.netmap.data.LocalNetworkBlockedException
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.OpenPort
@@ -36,7 +35,6 @@ data class DeviceDetailUiState(
     val portResults: List<OpenPort> = emptyList(),
     val scannedOnce: Boolean = false,
     val error: String? = null,
-    val networkBlocked: Boolean = false,
     val enriching: Boolean = false,
     val pingSummary: PingSummary? = null,
     val pingRunning: Boolean = false,
@@ -124,7 +122,6 @@ class DeviceDetailViewModel(
                 portScanning = true,
                 portError = null,
                 error = null,
-                networkBlocked = false,
                 portResults = emptyList(),
                 portsScanned = 0,
                 portsTotal = ports.size,
@@ -184,14 +181,6 @@ class DeviceDetailViewModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: LocalNetworkBlockedException) {
-                _uiState.update {
-                    it.copy(
-                        portScanning = false,
-                        networkBlocked = true,
-                        error = null,
-                    )
-                }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -235,18 +224,6 @@ class DeviceDetailViewModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: LocalNetworkBlockedException) {
-                _uiState.update { state ->
-                    if (state.pingRunning) {
-                        state.copy(
-                            pingRunning = false,
-                            networkBlocked = true,
-                            pingError = null,
-                        )
-                    } else {
-                        state
-                    }
-                }
             } catch (e: Exception) {
                 _uiState.update { state ->
                     if (state.pingRunning) {
@@ -268,21 +245,11 @@ class DeviceDetailViewModel(
         _uiState.update { it.copy(wolSending = true, wolResult = null) }
         viewModelScope.launch {
             val result = repository.wakeOnLan(mac)
-            if (result.exceptionOrNull() is LocalNetworkBlockedException) {
-                _uiState.update {
-                    it.copy(
-                        wolSending = false,
-                        wolResult = null,
-                        networkBlocked = true,
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        wolSending = false,
-                        wolResult = result.isSuccess,
-                    )
-                }
+            _uiState.update {
+                it.copy(
+                    wolSending = false,
+                    wolResult = result.isSuccess,
+                )
             }
         }
     }

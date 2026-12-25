@@ -14,14 +14,8 @@ import kotlin.math.roundToLong
 class PingRunner(
     private val sampleCount: Int = 5,
     private val timeoutSeconds: Int = 1,
-    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
-    private val useSystemPing: Boolean = true,
     private val probe: suspend (String) -> Long? = { host ->
-        if (useSystemPing) {
-            systemPing(host, timeoutSeconds, socketBinder)
-        } else {
-            tcpFallback(host, socketBinder)
-        }
+        systemPing(host, timeoutSeconds)
     },
 ) {
     suspend fun ping(
@@ -61,11 +55,7 @@ class PingRunner(
             return value.roundToLong().coerceAtLeast(0L)
         }
 
-        private fun systemPing(
-            host: String,
-            timeoutSeconds: Int,
-            socketBinder: SocketBinder,
-        ): Long? {
+        private fun systemPing(host: String, timeoutSeconds: Int): Long? {
             val args = listOf("-c", "1", "-W", timeoutSeconds.toString(), host)
             val commands = listOf(
                 listOf("ping") + args,
@@ -84,25 +74,23 @@ class PingRunner(
                 }.getOrNull()
                 parsePingLatency(output.orEmpty())?.let { return it }
             }
-            return tcpFallback(host, socketBinder)
+            return tcpFallback(host)
         }
 
-        private fun tcpFallback(host: String, socketBinder: SocketBinder): Long? {
+        private fun tcpFallback(host: String): Long? {
             val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return null
             for (port in listOf(80, 443, 22)) {
                 val start = System.nanoTime()
-                val socket = Socket()
                 try {
-                    if (!socketBinder.bind(socket)) return null
-                    socket.connect(InetSocketAddress(address, port), 400)
-                    return elapsedMs(start)
+                    Socket().use { socket ->
+                        socket.connect(InetSocketAddress(address, port), 400)
+                        return elapsedMs(start)
+                    }
                 } catch (e: ConnectException) {
                     val message = e.message?.lowercase().orEmpty()
                     if (message.contains("refused")) return elapsedMs(start)
                 } catch (_: Exception) {
                     // Try the next fallback port.
-                } finally {
-                    runCatching { socket.close() }
                 }
             }
             return null

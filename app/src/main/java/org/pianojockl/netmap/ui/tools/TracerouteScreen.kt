@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.pianojockl.netmap.R
 import org.pianojockl.netmap.data.NetRepository
-import org.pianojockl.netmap.domain.IpUtils
 import org.pianojockl.netmap.domain.TracerouteFormatter
 import org.pianojockl.netmap.domain.TracerouteHop
 import org.pianojockl.netmap.ui.components.DetailScaffold
@@ -82,9 +81,6 @@ fun TracerouteScreen(
     val resultText = remember(state.target, state.hops) {
         TracerouteFormatter.format(state.target.trim(), state.hops)
     }
-    val networkSnapshot = remember { repository.networkSnapshot() }
-    val externalVpnHint = networkSnapshot.vpnActive &&
-        state.resolvedIp?.let { !IpUtils.isPrivateIpv4(it) } == true
 
     DetailScaffold(
         title = stringResource(R.string.traceroute_title),
@@ -211,11 +207,6 @@ fun TracerouteScreen(
             state.error?.let { message ->
                 item {
                     ErrorCard(message = stringResource(R.string.traceroute_error, message))
-                }
-            }
-            if (externalVpnHint) {
-                item {
-                    ErrorCard(message = stringResource(R.string.traceroute_vpn_external_hint))
                 }
             }
             if (state.hops.isNotEmpty()) {

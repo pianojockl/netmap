@@ -34,13 +34,15 @@ benutzerdefinierten Netzwerk-Scans.
   ab Android 10 die ARP-/MAC-Tabelle gesperrt ist.
 - **Traceroute:** Hop-für-Hop-Verfolgung per System-`ping` mit steigendem TTL
   (kein Root nötig), einstellbaren Max-Hops/Timeout, optional 3 Probes pro
-  Hop (Min/Ø-RTT), Reverse-DNS sowie Kopieren/Teilen des Ergebnisses. Bei
-  aktivem VPN weist die App darauf hin, dass RethinkDNS/WireGuard externe
-  ICMP-TTL-Antworten oft nicht durchlässt (LAN-Trace bleibt möglich).
+  Hop (Min/Ø-RTT), Reverse-DNS sowie Kopieren/Teilen des Ergebnisses.
 - **Netzwerkdienste:** mDNS-/Bonjour-Erkennung über Android NSD für gängige
   sowie dynamisch gefundene Diensttypen (`_services._dns-sd._udp`),
   dedupliziert; Host/Adresse kopieren und HTTP/HTTPS-Dienste im Browser
   öffnen.
+- **Netzwerk-Interfaces:** Diagnose-Screen unter Tools mit aktivem Netzwerk
+  für NetMap, allen Android-Netzen (`ConnectivityManager`) und allen
+  OS-Interfaces (`wlan0`, `tun0`, `rmnet*`, `lo`, …) inkl. Adressen, Gateway,
+  DNS, Routen, MTU, eigener MAC und Flags; kopier-/teilbar.
 - **Scan-Verlauf:** abgeschlossene Scans werden lokal in Room gespeichert,
   können angesehen, einzeln gelöscht oder komplett geleert werden.
 - **Design:** Catppuccin-inspiriertes Hell-/Dunkel-Design (System, Hell,
@@ -104,9 +106,9 @@ JVM-Unit-Tests decken ab:
 - Traceroute-Ausgaben des System-Pings (`TracerouteParserTest`)
 - ARP-Tabellen-Parsing (`/proc/net/arp` und `ip neigh`, `ArpTableTest`)
 - Host-Erkennung mit Fake-Probes, ARP-Anreicherung und Abbruch (`HostDiscoveryTest`)
-- Socket-Bindung / keine Fehlalarme bei fehlgeschlagenem LAN-Bind (`HostProbeTest`)
 - Verifikation von Hosts und Port-Protokollen (`HostVerifierTest`)
 - Hostname-/Port-/Banner-Fingerprinting (`DeviceFingerprinterTest`)
+- Interface-Diagnoseformat (`NetworkInterfacesFormatterTest`)
 - UDP-Scan-Zustände und Fortschritt (`UdpScannerTest`)
 - Ping-Zusammenfassung und Ping-Ausgaben-Parsing (`PingRunnerTest`)
 - Wake-on-LAN-Magic-Packet (`WolSenderTest`)
@@ -114,7 +116,7 @@ JVM-Unit-Tests decken ab:
   `TracerouteParserTest`)
 - OUI-Herstellerdatenbank (`VendorDatabaseTest`)
 
-Aktuell: 53 Tests.
+Aktuell: 49 Tests.
 
 ## Grenzen und Hinweise
 
@@ -133,25 +135,25 @@ Aktuell: 53 Tests.
   greift daher nur, wenn eine MAC bekannt ist (z. B. ältere Android-Versionen
   oder Root). Als Ersatz ordnet NetMap Geräte heuristisch über Hostname,
   offene Ports und HTTP/SSH/TLS-Banner ein („Vermutlich: …“).
-- **Traceroute durch VPN:** RethinkDNS/WireGuard leitet ICMP-TTL-Fehler
-  extern oft nicht weiter; LAN-Traceroutes funktionieren, externe Hops
-  bleiben dann leer/Timeout. Die App zeigt bei aktivem VPN einen Hinweis.
 - **Android 17 / lokales Netzwerk:** Ohne die Berechtigung „Geräte in der
   Nähe“ (`ACCESS_LOCAL_NETWORK`) blockiert Android lokale Verbindungen; die
   App zeigt dann eine Berechtigungskarte auf dem Scan-Bildschirm.
-- **VPN:** NetMap wählt bevorzugt die dahinterliegende WLAN-/Ethernet-
-  Schnittstelle statt eines VPN-Tunnels (und ignoriert die Dummy-Gateway-
-  Adresse `0.0.0.0`). Scan-Sockets werden direkt an diese LAN-Schnittstelle
-  gebunden (Quell-IP- oder `Network.bindSocket`), damit VPN-/Tun2Socks-
-  Interception keine falschen „offenen Ports“ auf allen Adressen erzeugt.
-  Ist das nicht möglich, verifiziert NetMap Hosts und Ports zusätzlich über
-  System-ICMP, ARP/MAC und echte Protokollantworten (HTTP/SSH/TLS) und
-  verwirft unbestätigte VPN-Fakes. Für RethinkDNS/WireGuard empfiehlt die App
-  die Einstellung **Configure → Network → „Do not route Private IPs“ /
-  „Exclude Private IPs“**: dann läuft der Internet-/WireGuard-Verkehr weiter
-  über das VPN, während lokale 192.168.x.x-Scans direkt über WLAN/Ethernet
-  gehen. Bleibt nichts übrig, erscheint ein klarer Hinweis. Ist nur eine
-  VPN-Schnittstelle vorhanden, erscheint ein Hinweis.
+
+## RethinkDNS / VPN
+
+NetMap hat keinen eigenen VPN-Sondermodus und nutzt die normalen Sockets des
+Systems. Wenn RethinkDNS (oder ein anderer lokaler VPN) aktiv ist:
+
+- In RethinkDNS **Configure → Apps → NetMap → „Bypass app from all proxies“**
+  erlauben und in den Android-VPN-Einstellungen **„Verbindungen ohne VPN
+  blockieren“** ausschalten („Durchgehend aktives VPN“ kann anbleiben), damit
+  NetMap komplett direkt läuft – inkl. externem Traceroute.
+- Oder global **Configure → Network → „Do not route Private IPs“ /
+  „Exclude Private IPs“** aktivieren: LAN-Scans gehen direkt über
+  WLAN/Ethernet, Internet/WireGuard bleibt über RethinkDNS. Externer
+  ICMP-Traceroute kann dabei durch den VPN-Stack eingeschränkt sein.
+- Der Screen **Tools → Netzwerk-Interfaces** zeigt, ob NetMap gerade `wlan0`
+  oder `tun0` als aktives Netz sieht.
 
 ## Roadmap
 

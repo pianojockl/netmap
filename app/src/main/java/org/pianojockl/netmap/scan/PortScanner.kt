@@ -14,8 +14,6 @@ class PortScanner(
     private val concurrency: Int = 64,
     private val timeoutMs: Int = 350,
     private val bannerTimeoutMs: Int = 300,
-    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
-    private val portVerifier: ((InetAddress, Int) -> Boolean)? = null,
 ) {
     suspend fun scan(
         ip: String,
@@ -35,21 +33,13 @@ class PortScanner(
 
     private fun probeTcp(address: InetAddress, port: Int): OpenPort? {
         val start = System.nanoTime()
-        val socket = Socket()
-        val connected = try {
-            if (!socketBinder.bind(socket)) {
-                false
-            } else {
+        val isOpen = runCatching {
+            Socket().use { socket ->
                 socket.connect(InetSocketAddress(address, port), timeoutMs)
                 true
             }
-        } catch (_: Exception) {
-            false
-        } finally {
-            runCatching { socket.close() }
-        }
-        if (!connected) return null
-        if (portVerifier != null && !portVerifier(address, port)) return null
+        }.getOrDefault(false)
+        if (!isOpen) return null
         return OpenPort(
             port = port,
             service = PortSpec.serviceName(port),
@@ -64,7 +54,6 @@ class PortScanner(
         if (port in NO_BANNER_PORTS) return null
         return runCatching {
             Socket().use { socket ->
-                if (!socketBinder.bind(socket)) return@use null
                 socket.connect(InetSocketAddress(address, port), timeoutMs)
                 socket.soTimeout = bannerTimeoutMs
                 if (port in HTTP_PORTS) {

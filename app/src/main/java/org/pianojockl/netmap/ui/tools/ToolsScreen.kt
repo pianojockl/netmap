@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import org.pianojockl.netmap.ui.components.rememberLocalNetworkPermissionState
 fun ToolsScreen(
     onTracerouteClick: () -> Unit,
     onServicesClick: () -> Unit,
+    onInterfacesClick: () -> Unit,
     onNavigateTab: (MainTab) -> Unit,
 ) {
     val permissionState = rememberLocalNetworkPermissionState()
@@ -72,6 +74,15 @@ fun ToolsScreen(
                     description = stringResource(R.string.tools_services_desc),
                     enabled = permissionState.granted,
                     onClick = onServicesClick,
+                )
+            }
+            item {
+                ToolCard(
+                    icon = Icons.Filled.SettingsEthernet,
+                    title = stringResource(R.string.tools_interfaces_title),
+                    description = stringResource(R.string.tools_interfaces_desc),
+                    enabled = true,
+                    onClick = onInterfacesClick,
                 )
             }
             item {

@@ -18,9 +18,41 @@ data class NetworkSnapshot(
     val gateway: String? = null,
     val dnsServers: List<String> = emptyList(),
     val cidr: String? = null,
-    val networkHandle: Long? = null,
-    val vpnActive: Boolean = false,
-    val vpnCapturesLan: Boolean = false,
+)
+
+data class AndroidNetworkInfo(
+    val handle: Long? = null,
+    val isActive: Boolean = false,
+    val transport: NetworkTransport = NetworkTransport.OTHER,
+    val interfaceName: String? = null,
+    val ipv4Addresses: List<String> = emptyList(),
+    val ipv6Addresses: List<String> = emptyList(),
+    val gateway: String? = null,
+    val dnsServers: List<String> = emptyList(),
+    val routes: List<String> = emptyList(),
+    val hasInternet: Boolean = false,
+    val hasVpn: Boolean = false,
+    val isValidated: Boolean = false,
+)
+
+data class OsNetworkInterface(
+    val name: String,
+    val displayName: String? = null,
+    val index: Int = 0,
+    val isUp: Boolean = false,
+    val isLoopback: Boolean = false,
+    val isVirtual: Boolean = false,
+    val isPointToPoint: Boolean = false,
+    val supportsMulticast: Boolean = false,
+    val mtu: Int = 0,
+    val hardwareAddress: String? = null,
+    val addresses: List<String> = emptyList(),
+)
+
+data class NetworkInterfacesSnapshot(
+    val activeNetwork: AndroidNetworkInfo? = null,
+    val networks: List<AndroidNetworkInfo> = emptyList(),
+    val osInterfaces: List<OsNetworkInterface> = emptyList(),
 )
 
 data class DiscoveredDevice(

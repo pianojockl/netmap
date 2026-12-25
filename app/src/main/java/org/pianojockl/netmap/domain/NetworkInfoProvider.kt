@@ -16,8 +16,6 @@ class NetworkInfoProvider(private val context: Context) {
         val network: Network?,
         val capabilities: NetworkCapabilities?,
         val linkProperties: LinkProperties?,
-        val vpnActive: Boolean,
-        val vpnCapturesLan: Boolean,
     )
 
     fun observe(): Flow<NetworkSnapshot> = callbackFlow {
@@ -65,28 +63,12 @@ class NetworkInfoProvider(private val context: Context) {
         val caps = selected.capabilities
         val lp = selected.linkProperties
 
-        val transport = when {
-            caps == null -> NetworkTransport.NONE
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> NetworkTransport.VPN
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkTransport.WIFI
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkTransport.CELLULAR
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkTransport.ETHERNET
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> NetworkTransport.BLUETOOTH
-            else -> NetworkTransport.OTHER
-        }
+        val transport = networkTransport(caps)
 
         val ipv4Link = lp?.linkAddresses?.firstOrNull { it.address is Inet4Address }
         val localIp = (ipv4Link?.address as? Inet4Address)?.hostAddress
         val prefix = ipv4Link?.prefixLength
-        val gateway = lp?.routes
-            ?.asSequence()
-            ?.filter { it.isDefaultRoute }
-            ?.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
-            ?.firstOrNull { it.isNotBlank() && it != "0.0.0.0" }
-            ?: lp?.routes
-                ?.asSequence()
-                ?.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
-                ?.firstOrNull { it.isNotBlank() && it != "0.0.0.0" }
+        val gateway = gatewayOf(lp)
         val dns = lp?.dnsServers
             ?.mapNotNull { (it as? Inet4Address)?.hostAddress }
             .orEmpty()
@@ -94,10 +76,6 @@ class NetworkInfoProvider(private val context: Context) {
             IpUtils.cidrFor(localIp, prefix)
         } else {
             null
-        }
-
-        val handle = selected.network?.let { network ->
-            runCatching { network.networkHandle }.getOrNull()
         }
 
         return NetworkSnapshot(
@@ -108,22 +86,13 @@ class NetworkInfoProvider(private val context: Context) {
             gateway = gateway,
             dnsServers = dns,
             cidr = cidr,
-            networkHandle = handle,
-            vpnActive = selected.vpnActive,
-            vpnCapturesLan = selected.vpnCapturesLan,
         )
     }
 
     private fun selectNetwork(cm: ConnectivityManager?): SelectedNetwork {
-        if (cm == null) return SelectedNetwork(null, null, null, false, false)
+        if (cm == null) return SelectedNetwork(null, null, null)
         val active = cm.activeNetwork
         val candidates = runCatching { cm.allNetworks.toList() }.getOrDefault(emptyList())
-        val vpnActive = candidates.any { network ->
-            runCatching {
-                cm.getNetworkCapabilities(network)
-                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-            }.getOrDefault(false)
-        }
 
         fun score(network: Network): Int {
             val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull() ?: return -1000
@@ -142,50 +111,42 @@ class NetworkInfoProvider(private val context: Context) {
             return score
         }
 
-        // Prefer a real Wi-Fi/Ethernet LAN over a VPN tunnel interface, even if
-        // the VPN is the active default network.
+        // Prefer a real Wi-Fi/Ethernet LAN over a VPN tunnel interface for the
+        // displayed local network.
         val best = candidates
             .map { it to score(it) }
             .filter { it.second > -50 }
             .maxByOrNull { it.second }
             ?.first
         val chosen = best ?: active
-        if (chosen == null) return SelectedNetwork(null, null, null, vpnActive, false)
-        val chosenCapabilities = runCatching { cm.getNetworkCapabilities(chosen) }.getOrNull()
-        val chosenLinkProperties = runCatching { cm.getLinkProperties(chosen) }.getOrNull()
-        val localAddress = chosenLinkProperties?.linkAddresses
-            ?.firstOrNull { it.address is Inet4Address }
-            ?.address
-        val gatewayAddress = chosenLinkProperties?.routes
-            ?.firstOrNull { it.isDefaultRoute }
-            ?.gateway
-        val vpnCapturesLan = candidates.any { network ->
-            val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
-                ?: return@any false
-            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@any false
-            val routes = runCatching { cm.getLinkProperties(network)?.routes }
-                .getOrNull()
-                .orEmpty()
-            val local = localAddress
-            val gateway = gatewayAddress
-            val matchesLocal = if (local != null) {
-                routes.any { route -> runCatching { route.matches(local) }.getOrDefault(false) }
-            } else {
-                false
-            }
-            val matchesGateway = if (gateway != null) {
-                routes.any { route -> runCatching { route.matches(gateway) }.getOrDefault(false) }
-            } else {
-                false
-            }
-            matchesLocal || matchesGateway
-        }
+        if (chosen == null) return SelectedNetwork(null, null, null)
         return SelectedNetwork(
             network = chosen,
-            capabilities = chosenCapabilities,
-            linkProperties = chosenLinkProperties,
-            vpnActive = vpnActive,
-            vpnCapturesLan = vpnCapturesLan,
+            capabilities = runCatching { cm.getNetworkCapabilities(chosen) }.getOrNull(),
+            linkProperties = runCatching { cm.getLinkProperties(chosen) }.getOrNull(),
         )
+    }
+
+    companion object {
+        fun networkTransport(caps: NetworkCapabilities?): NetworkTransport = when {
+            caps == null -> NetworkTransport.NONE
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> NetworkTransport.VPN
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkTransport.WIFI
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkTransport.CELLULAR
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkTransport.ETHERNET
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> NetworkTransport.BLUETOOTH
+            else -> NetworkTransport.OTHER
+        }
+
+        fun gatewayOf(linkProperties: LinkProperties?): String? =
+            linkProperties?.routes
+                ?.asSequence()
+                ?.filter { it.isDefaultRoute }
+                ?.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
+                ?.firstOrNull { it.isNotBlank() && it != "0.0.0.0" }
+                ?: linkProperties?.routes
+                    ?.asSequence()
+                    ?.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
+                    ?.firstOrNull { it.isNotBlank() && it != "0.0.0.0" }
     }
 }

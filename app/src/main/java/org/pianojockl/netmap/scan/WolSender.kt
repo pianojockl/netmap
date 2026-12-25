@@ -29,13 +29,11 @@ object WolPacket {
 class WolSender(
     private val broadcastAddress: String = "255.255.255.255",
     private val port: Int = 9,
-    private val socketBinder: SocketBinder = SocketBinder.DEFAULT,
 ) {
     suspend fun send(mac: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val packet = WolPacket.build(mac) ?: error("Invalid MAC address")
-            DatagramSocket(null).use { socket ->
-                if (!socketBinder.bind(socket)) error("Could not bind to local network")
+            DatagramSocket().use { socket ->
                 socket.broadcast = true
                 val address = InetAddress.getByName(broadcastAddress)
                 socket.send(DatagramPacket(packet, packet.size, address, port))

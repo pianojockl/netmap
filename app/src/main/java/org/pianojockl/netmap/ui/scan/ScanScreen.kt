@@ -49,7 +49,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.pianojockl.netmap.R
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.NetworkSnapshot
-import org.pianojockl.netmap.domain.NetworkTransport
 import org.pianojockl.netmap.domain.TargetError
 import org.pianojockl.netmap.ui.components.DeviceCard
 import org.pianojockl.netmap.ui.components.EmptyState
@@ -123,11 +122,6 @@ fun ScanScreen(
                     },
                     onStop = viewModel::cancelScan,
                 )
-            }
-            if (state.networkBlocked) {
-                item {
-                    ErrorCard(message = stringResource(R.string.vpn_scan_blocked))
-                }
             }
             state.error?.let { message ->
                 item {
@@ -224,30 +218,6 @@ private fun NetworkCard(
                     icon = Icons.Filled.Dns,
                     label = stringResource(R.string.network_dns),
                     value = snapshot.dnsServers.joinToString(", "),
-                )
-            }
-            if (snapshot.transport == NetworkTransport.VPN) {
-                Text(
-                    text = stringResource(R.string.network_vpn_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else if (snapshot.vpnActive) {
-                val lanBlocked = snapshot.vpnCapturesLan
-                Text(
-                    text = stringResource(
-                        if (lanBlocked) {
-                            R.string.network_vpn_lan_blocked_hint
-                        } else {
-                            R.string.network_vpn_lan_bypass_hint
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (lanBlocked) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
                 )
             }
             if (snapshot.cidr != null) {

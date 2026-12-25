@@ -19,6 +19,7 @@ import org.pianojockl.netmap.ui.history.HistoryDetailScreen
 import org.pianojockl.netmap.ui.history.HistoryScreen
 import org.pianojockl.netmap.ui.scan.ScanScreen
 import org.pianojockl.netmap.ui.settings.SettingsScreen
+import org.pianojockl.netmap.ui.tools.InterfacesScreen
 import org.pianojockl.netmap.ui.tools.ServicesScreen
 import org.pianojockl.netmap.ui.tools.ToolsScreen
 import org.pianojockl.netmap.ui.tools.TracerouteScreen
@@ -73,6 +74,7 @@ fun NetMapApp(
             ToolsScreen(
                 onTracerouteClick = { navController.navigate(ROUTE_TRACEROUTE_BASE) },
                 onServicesClick = { navController.navigate(ROUTE_SERVICES) },
+                onInterfacesClick = { navController.navigate(ROUTE_INTERFACES) },
                 onNavigateTab = navigateTab,
             )
         }
@@ -136,6 +138,12 @@ fun NetMapApp(
                 onBack = { navController.popBackStack() },
             )
         }
+        composable(ROUTE_INTERFACES) {
+            InterfacesScreen(
+                repository = repository,
+                onBack = { navController.popBackStack() },
+            )
+        }
     }
 }
 
@@ -151,3 +159,4 @@ private const val ARG_TARGET = "target"
 private const val ROUTE_TRACEROUTE_BASE = "traceroute"
 private const val ROUTE_TRACEROUTE = "$ROUTE_TRACEROUTE_BASE?target={$ARG_TARGET}"
 private const val ROUTE_SERVICES = "services"
+private const val ROUTE_INTERFACES = "interfaces"

@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.pianojockl.netmap.data.LocalNetworkBlockedException
 import org.pianojockl.netmap.data.NetRepository
 import org.pianojockl.netmap.domain.DiscoveredDevice
 import org.pianojockl.netmap.domain.IpUtils
@@ -28,7 +27,6 @@ data class ScanUiState(
     val progress: ScanProgress = ScanProgress(),
     val devices: List<DiscoveredDevice> = emptyList(),
     val error: String? = null,
-    val networkBlocked: Boolean = false,
     val completed: Boolean = false,
     val savedToHistory: Boolean = false,
     val scanId: Long = 0L,
@@ -110,7 +108,6 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
                 scanId = scanId,
                 targetError = null,
                 error = null,
-                networkBlocked = false,
                 progress = ScanProgress(0, success.range.size, 0),
                 devices = emptyList(),
                 completed = false,
@@ -153,12 +150,10 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
                     if (!state.scanning || state.scanId != scanId) {
                         state
                     } else {
-                        val networkBlocked = result.devices.isEmpty() && state.network.vpnActive
                         state.copy(
                             scanning = false,
                             completed = true,
                             savedToHistory = true,
-                            networkBlocked = networkBlocked,
                             devices = result.devices.sortedBy { IpUtils.ipToLong(it.ip) ?: 0L },
                             progress = state.progress.copy(
                                 scanned = state.progress.total,
@@ -169,18 +164,6 @@ class ScanViewModel(private val repository: NetRepository) : ViewModel() {
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: LocalNetworkBlockedException) {
-                _uiState.update { state ->
-                    if (!state.scanning || state.scanId != scanId) {
-                        state
-                    } else {
-                        state.copy(
-                            scanning = false,
-                            networkBlocked = true,
-                            error = null,
-                        )
-                    }
-                }
             } catch (e: Exception) {
                 _uiState.update { state ->
                     if (!state.scanning || state.scanId != scanId) {
