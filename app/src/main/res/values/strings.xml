@@ -228,5 +228,5 @@
     <string name="interfaces_share_title">Share network interfaces</string>
     <string name="interfaces_none">None</string>
     <string name="scan_interface_title">Scan interface</string>
-    <string name="scan_interface_bind_error">Could not bind to interface %1$s. Check RethinkDNS/VPN bypass (or select another interface).</string>
+    <string name="scan_interface_bind_error">Could not bind to interface %1$s. In RethinkDNS set this app to “Exclude” (Ausschließen) or enable Configure → Network → “Do not route Private IPs”, or select another interface.</string>
 </resources>

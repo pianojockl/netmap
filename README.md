@@ -148,14 +148,20 @@ Aktuell: 49 Tests.
 NetMap hat keinen eigenen VPN-Sondermodus und nutzt die normalen Sockets des
 Systems. Wenn RethinkDNS (oder ein anderer lokaler VPN) aktiv ist:
 
-- In RethinkDNS **Configure → Apps → NetMap → „Bypass app from all proxies“**
-  erlauben und in den Android-VPN-Einstellungen **„Verbindungen ohne VPN
-  blockieren“** ausschalten („Durchgehend aktives VPN“ kann anbleiben), damit
-  NetMap komplett direkt läuft – inkl. externem Traceroute.
-- Oder global **Configure → Network → „Do not route Private IPs“ /
-  „Exclude Private IPs“** aktivieren: LAN-Scans gehen direkt über
-  WLAN/Ethernet, Internet/WireGuard bleibt über RethinkDNS. Externer
-  ICMP-Traceroute kann dabei durch den VPN-Stack eingeschränkt sein.
+- **Variante A – NetMap komplett am VPN vorbeiführen:** In RethinkDNS die App
+  NetMap öffnen und die Regel **„Ausschließen“ (Exclude)** wählen. „App alle
+  Proxys umgehen lassen“ (Bypass Universal) reicht **nicht** – das umgeht nur
+  universelle Firewall-Regeln, nicht den VPN-Tunnel. In den Android-VPN-
+  Einstellungen „Verbindungen ohne VPN blockieren“ ausschalten
+  („Durchgehend aktives VPN“ kann anbleiben). Danach sieht NetMap `wlan0` als
+  aktives Netz; LAN-Scan und externer Traceroute laufen direkt. RethinkDNS'
+  interner WireGuard wird von NetMap dann nicht genutzt.
+- **Variante B – VPN/WireGuard fürs Internet behalten:** RethinkDNS →
+  **Configure → Network → „Do not route Private IPs“ / „Exclude Private IPs“**
+  aktivieren. Dann bleibt der öffentliche Verkehr (inkl. WireGuard) durch
+  RethinkDNS geroutet, während `192.168.x.x` direkt über WLAN/Ethernet geht.
+  LAN-Scans funktionieren damit; externer ICMP-Traceroute kann durch den
+  RethinkDNS-Stack eingeschränkt bleiben.
 - Der Screen **Tools → Netzwerk-Interfaces** zeigt, ob NetMap gerade `wlan0`
   oder `tun0` als aktives Netz sieht.
 

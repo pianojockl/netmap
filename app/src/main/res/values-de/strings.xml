@@ -228,5 +228,5 @@
     <string name="interfaces_share_title">Netzwerk-Interfaces teilen</string>
     <string name="interfaces_none">Keine</string>
     <string name="scan_interface_title">Scan-Interface</string>
-    <string name="scan_interface_bind_error">Bindung an Interface %1$s fehlgeschlagen. RethinkDNS-/VPN-Freigabe prüfen oder ein anderes Interface wählen.</string>
+    <string name="scan_interface_bind_error">Bindung an Interface %1$s fehlgeschlagen. In RethinkDNS die App auf „Ausschließen“ (Exclude) stellen oder Configure → Network → „Do not route Private IPs“ aktivieren – oder ein anderes Interface wählen.</string>
 </resources>

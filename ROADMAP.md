@@ -5,7 +5,7 @@ Arbeitspakete und die Abnahmekriterien für die Weiterentwicklung von NetMap.
 Die Reihenfolge ist als Empfehlung gedacht: erst Stabilität und Testbarkeit,
 dann neue Scan-Funktionen, danach Verlauf/Gerätegedächtnis und UI-Feinschliff.
 
-**Aktueller Stand:** Version `0.3.9` (`versionCode = 12`), **M1 + M2 umgesetzt**
+**Aktueller Stand:** Version `0.3.10` (`versionCode = 13`), **M1 + M2 umgesetzt**
 (inkl. Android-17-Berechtigung `ACCESS_LOCAL_NETWORK`, leichtem Geräte-
 Fingerprinting und Diagnose-Screen „Netzwerk-Interfaces“). Kein VPN-Sonder-
 modus mehr: NetMap nutzt normale System-Sockets.
